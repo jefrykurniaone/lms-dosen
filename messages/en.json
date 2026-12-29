@@ -1,0 +1,22 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"app_name": "LMS",
+	"locale_name": "English",
+	"skip_to_content": "Skip to content",
+	"theme_use_dark": "Use dark mode",
+	"theme_use_light": "Use light mode",
+	"home_title": "Home | LMS",
+	"home_heading": "Welcome to LMS",
+	"home_description": "One place for the materials, assignments, and grades of every class. Sign-in is on its way.",
+	"error_title": "{heading} | LMS",
+	"error_not_found_heading": "Page not found",
+	"error_not_found_description": "This address is wrong, or the page has moved.",
+	"error_unexpected_heading": "Something went wrong",
+	"error_unexpected_description": "This page could not be opened. Reload it or try again in a moment.",
+	"error_back_home": "Back to home",
+	"ui_close": "Close",
+	"ui_notifications": "Notifications",
+	"ui_sidebar_title": "Navigation",
+	"ui_sidebar_description": "Menu for small screens",
+	"ui_sidebar_toggle": "Open or close navigation"
+}

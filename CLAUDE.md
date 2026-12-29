@@ -1,0 +1,82 @@
+# lms-dosen
+
+A web app for one lecturer to share materials, manage assignments and publish grades. SvelteKit 3 rendered in the browser (`ssr = false`), API endpoints and D1 on one Cloudflare Worker.
+
+## Privacy
+
+This repository is public. Never write a client name, campus, city, real student number, contact detail or secret into a file, fixture, test or commit message. Sample data is fictional.
+
+## Commands
+
+| Command            | Does                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`      | Local app with a local D1                                                                                            |
+| `npm run check`    | Generates types, then type-checks                                                                                    |
+| `npm run lint`     | Prettier and ESLint, 0 warnings. `npm run format` fixes formatting                                                   |
+| `npm test`         | Builds the Worker in mode `test`, runs Vitest in the Workers runtime. Fails under 80% line coverage of `src/**/*.ts` |
+| `npm run build`    | Production build into `.cloudflare/output`                                                                           |
+| `npm run test:e2e` | Playwright at 390 px and 1920 px against `npm run preview:e2e`. Set `E2E_PORT` when 4173 is taken                    |
+
+Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests the previous build.
+
+## Conventions
+
+- Code is in English. `GLOSSARY.md` maps the Indonesian domain terms to the names used in code.
+- No comments in code, except directives a tool needs. Functions stay within 40 lines and files within 300.
+- Import app modules through `#lib/...` with the file extension, for example `#lib/api-client.ts`. `$lib` does not exist in SvelteKit 3.
+- TypeScript stays on 6.0.x until `typescript-eslint` accepts a newer version.
+
+## API
+
+- Endpoints live in `src/routes/api/<plural-noun>/+server.ts` and answer with `Response.json(...)`. JSON is camelCase, timestamps are ISO 8601 UTC, and the HTTP status is honest.
+- Every error has one shape, with `fields` empty when no field is at fault:
+
+  ```json
+  {
+  	"error": {
+  		"code": "validation_failed",
+  		"message": "Request body is invalid",
+  		"status": 422,
+  		"fields": [{ "field": "username", "code": "required" }]
+  	}
+  }
+  ```
+
+- Endpoints throw and never build error responses. `src/lib/server/api-error.ts` has `ApiError`, `apiErrorForStatus(404)`, `validationFailed(fields)` and `readJson(request)`. `src/hooks.server.ts` shapes the response and logs a 5xx once, without bound query values.
+- A new server hook goes after `handle` in a `sequence`, so its thrown errors get the same shape.
+- `message` is for developers. The screen picks the user's text from `code`.
+- The browser calls the API with `apiRequest` from `#lib/api-client.ts`. It throws `ApiRequestError` with `code`, `status` and `fields`; no answer is `network_error`, and an answer that is not JSON is `unexpected_response`.
+- SvelteKit rejects a cross-site POST, PUT, PATCH or DELETE without a JSON `content-type` before any hook runs. Tests send `content-type: application/json` on those methods.
+
+## Database
+
+- `getDb()` in `src/lib/server/db/client.ts` returns Drizzle on the `DB` binding. Bindings are declared in `cloudflare.config.ts` and typed by `npm run sync`; read them from `cloudflare:workers`.
+- Migrations live in `drizzle/`. Vitest applies them when the folder exists. A local server needs `cf d1 migrations apply <local id from cloudflare.config.ts> --dir drizzle --local`, with `--persist-to .cloudflare/state-e2e` inside the `preview:e2e` script for browser tests.
+- Never run `cf d1` without `--local`, or `cf deploy`, unless the owner asked for it: both reach the real Cloudflare account.
+
+## Tests
+
+- Test behaviour through the public interface, beside the source: `<name>.test.ts`. Files named `+*` belong to routes, so a route test is `<route>.test.ts` in the same folder.
+- Call an endpoint with `exports.default!.fetch('https://lms.example/api/...')` and read D1 through `env.DB`, both from `cloudflare:workers`.
+- `test/setup.ts` empties every binding and reapplies the migrations before each test.
+- Browser tests live in `e2e/*.spec.ts`. They share one D1 in `.cloudflare/state-e2e`, which is recreated on every run.
+- Call `expectAccessible(page)` from `e2e/axe.ts` for every screen and open dialog. It checks WCAG 2.2 AA in light and dark mode.
+
+## Screens
+
+- Every user-facing string, `aria-label` included, is a message in both `messages/id.json` and `messages/en.json`, used as `m.key()` from `#lib/paraglide/messages.js`. Indonesian is the default.
+- Light mode is the default and ignores the system preference. Dark mode is the `dark` class on `<html>`, managed by `#lib/theme.svelte.ts`.
+- `+layout.svelte` owns the header, the `<main>` element and the toaster. A page adds one `h1`, a `<title>` and its own width. Show a toast with `toast` from `svelte-sonner`.
+- Colours are the tokens in `src/app.css`:
+
+  | Token                            | Use                                         |
+  | -------------------------------- | ------------------------------------------- |
+  | `background`, `card`             | Page and panel                              |
+  | `foreground`, `muted-foreground` | Text and secondary text                     |
+  | `border`                         | Separators only                             |
+  | `input`                          | Borders of inputs and buttons, 3:1 contrast |
+  | `brand`                          | Links, selection and focus                  |
+  | `destructive`                    | Warnings and errors                         |
+
+- `src/lib/components/ui/` comes from the shadcn-svelte generator, then its strings, borders and focus rings were adapted. Do not regenerate a file with `--overwrite`.
+- WCAG 2.2 AA: text 4.5:1, controls 3:1, visible focus, everything by keyboard, targets of at least 24 px, a label on every input, readable at 320 px.
