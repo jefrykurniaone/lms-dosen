@@ -18,6 +18,7 @@
 	const opened = $state<{ section: SectionView | null }>({ section: null });
 	let status = $state<Status>('loading');
 
+	const isAnswered = $derived(status === 'ready' || status === 'missing');
 	const heading = $derived.by(() => {
 		if (status === 'missing') return m.section_missing_heading();
 		return opened.section ? labelOf(opened.section) : m.session_loading();
@@ -99,6 +100,10 @@
 		<p role="status" class="px-4 py-6 text-muted-foreground">{m.session_loading()}</p>
 	{/if}
 {/snippet}
+
+{#if session.user}
+	<p role="status" class="sr-only">{isAnswered ? heading : ''}</p>
+{/if}
 
 {#if session.user?.role === 'lecturer'}
 	<LecturerShell {heading} details={opened.section ? facts : undefined}>

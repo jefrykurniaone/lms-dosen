@@ -96,8 +96,7 @@
 		]);
 	}
 
-	async function start() {
-		status = 'loading';
+	async function refresh() {
 		try {
 			await loadCatalog();
 			status = 'ready';
@@ -107,16 +106,21 @@
 		}
 	}
 
+	function start(): Promise<void> {
+		status = 'loading';
+		return refresh();
+	}
+
 	async function write<T>(collection: Collection, body: unknown, id?: string): Promise<T> {
 		const path = `/api/${collection}${id ? `/${id}` : ''}`;
 		const answer = await apiRequest<T>(path, { method: id ? 'PATCH' : 'POST', body });
-		await loadCatalog();
+		await refresh();
 		return answer;
 	}
 
 	async function remove(collection: Collection, id: string): Promise<void> {
 		await apiRequest(`/api/${collection}/${id}`, { method: 'DELETE' });
-		await loadCatalog();
+		await refresh();
 	}
 
 	async function saveProgram({ name }: Values, id?: string): Promise<string> {

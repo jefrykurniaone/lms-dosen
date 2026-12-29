@@ -31,7 +31,7 @@
 			status = 'ready';
 		} catch (error) {
 			if (failureCode(error) === 'unauthenticated') session.user = null;
-			status = 'failed';
+			if (status !== 'ready') status = 'failed';
 		}
 	}
 

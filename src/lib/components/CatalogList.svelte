@@ -2,7 +2,7 @@
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TrashIcon from '@lucide/svelte/icons/trash';
-	import { tick } from 'svelte';
+	import { getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { failureCode } from '#lib/auth-client.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
@@ -48,6 +48,7 @@
 	}: Readonly<Props> = $props();
 
 	const id = $props.id();
+	const sidebar = getContext<{ reload: () => Promise<void> } | undefined>('section-list');
 	const MAXIMUM_NAME_LENGTH = 100;
 	const FAILURES: Record<string, () => string> = {
 		already_exists: () => twinText,
@@ -121,6 +122,7 @@
 		isPending = true;
 		try {
 			const name = await save(values, edited?.id);
+			await sidebar?.reload();
 			isEditorOpen = false;
 			toast.success(m.saved({ name }));
 		} catch (error) {
