@@ -1,10 +1,9 @@
-import { and, asc, eq } from 'drizzle-orm';
 import { sectionNotFound, type SectionView } from '#lib/server/access.ts';
 import { ApiError, validationFailed, type ApiErrorField } from '#lib/server/api-error.ts';
 import { storedPasswordHash } from '#lib/server/auth.ts';
 import { nameProblem } from '#lib/server/catalog.ts';
 import { getDb } from '#lib/server/db/client.ts';
-import { enrollments, users, type EnrollmentStatus, type UserRole } from '#lib/server/db/schema.ts';
+import type { EnrollmentStatus, UserRole } from '#lib/server/db/schema.ts';
 import { CREDENTIAL_PROVIDER } from '#lib/server/login-attempts.ts';
 import { internalEmail } from '#lib/server/setup-links.ts';
 import { bytesToHex, isPasswordKey } from '#lib/password-key.ts';
@@ -143,18 +142,6 @@ export function readEnrollmentBatch(body: unknown): EnrollmentBatch {
 			passwordKey
 		}))
 	};
-}
-
-export function listEnrollments(section: SectionView): Promise<EnrollmentView[]> {
-	return getDb()
-		.select({
-			id: enrollments.id,
-			student: { id: users.id, studentNumber: users.username, name: users.name }
-		})
-		.from(enrollments)
-		.innerJoin(users, eq(users.id, enrollments.studentId))
-		.where(and(eq(enrollments.sectionId, section.id), eq(enrollments.status, 'active')))
-		.orderBy(asc(users.username));
 }
 
 function previewStatus({ role, status }: AccountRow): StudentPreview['status'] {
