@@ -116,7 +116,7 @@
 					id={nameId}
 					class={[CELL, 'min-w-24', isDense && COMPACT, preview && 'max-[390px]:min-w-17']}
 				>
-					{name}
+					<span class={preview && 'sm:block sm:w-max sm:max-w-72'}>{name}</span>
 				</td>
 				{#if preview}
 					<td class={[CELL, COMPACT, 'max-[390px]:min-w-19']}>{@render status(preview)}</td>
