@@ -54,7 +54,7 @@
 	"scripts": {
 		"prepare": "husky && npm run sync",
 		"sync": "svelte-kit sync && cf workers types --quiet && paraglide-js compile --silent --project ./project.inlang --outdir ./src/lib/paraglide --strategy localStorage baseLocale",
-		"dev": "vite dev",
+		"dev": "node --env-file-if-exists=.dev.vars node_modules/vite/bin/vite.js dev",
 		"build": "vite build",
 		"preview": "vite preview",
 		"preview:e2e": "rm -rf .cloudflare/state-e2e && cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --dir drizzle --local --persist-to .cloudflare/state-e2e && echo SERVER_SECRET=insecure-test-only-server-secret-0123456789 > .dev.vars.e2e && vite build --mode e2e && vite preview --mode e2e --port ${E2E_PORT:-4173} --strictPort",

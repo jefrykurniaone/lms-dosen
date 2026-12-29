@@ -23,15 +23,27 @@ cp .dev.vars.example .dev.vars
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 ```
 
-Paste the printed value after `SERVER_SECRET=` in `.dev.vars`. Then create the tables, start the app and make the link:
+Paste the printed value after `SERVER_SECRET=` in `.dev.vars`. Then create the tables and start the app:
 
 ```bash
 npx cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --dir drizzle --local
 npm run dev
+```
+
+In a second terminal, make the link:
+
+```bash
 node scripts/lecturer-link.ts --local --username dosen.contoh --name "Dosen Contoh" --origin http://localhost:5173
 ```
 
 Open the printed link in the browser, choose a password, and sign in with the username.
+
+`npm run dev` starts Vite through `node --env-file-if-exists=.dev.vars`, because the dev server takes its secrets from the environment and does not read `.dev.vars` itself. So:
+
+- The file is read once, when the server starts. Stop `npm run dev` and start it again after you change `.dev.vars`.
+- A `SERVER_SECRET` that is already set in the shell wins over the file.
+- Without `.dev.vars` the server still starts, and every API address answers 500 `server_misconfigured` until the secret is there.
+- A new secret makes the passwords and sessions in the local database invalid. Run the link command again and choose the password again.
 
 `--local` writes to `.cloudflare/state`, which is where `npm run dev` keeps its database. Pass `--persist-to <dir>` for a database kept elsewhere; the browser tests use `.cloudflare/state-e2e`.
 
