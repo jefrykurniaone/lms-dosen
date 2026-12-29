@@ -36,6 +36,7 @@
 		"prettier": "^3.10.3",
 		"prettier-plugin-svelte": "^4.2.0",
 		"prettier-plugin-tailwindcss": "^0.8.1",
+		"read-excel-file": "^9.3.33",
 		"shadcn-svelte": "^1.8.2",
 		"svelte": "^5.63.0",
 		"svelte-check": "^4.8.2",
@@ -46,7 +47,8 @@
 		"typescript": "~6.0.3",
 		"typescript-eslint": "^8.79.0",
 		"vite": "^8.4.6",
-		"vitest": "^5.1.2"
+		"vitest": "^5.1.2",
+		"write-excel-file": "^4.1.24"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"

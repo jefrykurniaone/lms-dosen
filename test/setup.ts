@@ -28,7 +28,8 @@ const TABLES = [
 	'courses',
 	'terms',
 	'sections',
-	'enrollments'
+	'enrollments',
+	'student_import_batches'
 ];
 
 beforeAll(async () => {
