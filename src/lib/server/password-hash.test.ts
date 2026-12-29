@@ -1,6 +1,13 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+	getAuth,
+	MINIMUM_SECRET_LENGTH,
+	TEST_SECRET_PREFIX,
+	usableSecret
+} from '#lib/server/auth.ts';
+import { hashPasswordKey, verifyPasswordKey } from '#lib/server/password-hash.ts';
+import {
 	count,
 	createLecturer,
 	everyStoredValue,
@@ -10,8 +17,6 @@ import {
 	send,
 	signIn
 } from '../../../test/setup.ts';
-import { getAuth, MINIMUM_SECRET_LENGTH, TEST_SECRET_PREFIX, usableSecret } from './auth.ts';
-import { hashPasswordKey, verifyPasswordKey } from './password-hash.ts';
 
 const SECRET = 'insecure-test-only-server-secret-0123456789';
 const PASSWORD_KEY = '1523c35e55267a8808fedf63d6747a40bbfdb1660acb981ab9ac22e2806095fb';

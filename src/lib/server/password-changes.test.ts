@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAX_FAILED_ATTEMPTS } from '#lib/server/login-attempts.ts';
 import {
 	count,
 	createAccount,
@@ -9,7 +10,6 @@ import {
 	signIn,
 	type TestAccount
 } from '../../../test/setup.ts';
-import { MAX_FAILED_ATTEMPTS } from './login-attempts.ts';
 
 const STUDENT_NUMBER = '00012345';
 const ADDRESS = '/api/password-changes';

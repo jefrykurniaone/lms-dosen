@@ -1,13 +1,13 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { count, OTHER_KEY, SAMPLE_KEY, send, signIn } from '../../../test/setup.ts';
-import { hashPasswordKey } from './password-hash.ts';
 import {
 	attemptPassword,
 	clearLoginLock,
 	LOCK_DURATION_MS,
 	MAX_FAILED_ATTEMPTS
-} from './login-attempts.ts';
+} from '#lib/server/login-attempts.ts';
+import { hashPasswordKey } from '#lib/server/password-hash.ts';
+import { count, OTHER_KEY, SAMPLE_KEY, send, signIn } from '../../../test/setup.ts';
 
 const USERNAME = 'dosen.contoh';
 const USER_ID = 'user-1';

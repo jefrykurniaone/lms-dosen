@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { enrollStudents, type EnrollmentResult } from '#lib/server/enrollments.ts';
 import { STUDENTS_PER_BATCH } from '#lib/student-import/send-batches.ts';
 import {
 	count,
@@ -13,7 +14,6 @@ import {
 	signIn,
 	type TestAccount
 } from '../../../test/setup.ts';
-import { enrollStudents, type EnrollmentResult } from './enrollments.ts';
 
 const MISSING_ID = '00000000-0000-4000-8000-00000000dead';
 const NOBODY: TestAccount = { id: '', cookie: '' };

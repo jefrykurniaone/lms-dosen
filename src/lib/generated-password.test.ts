@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generatePassword } from './generated-password.ts';
-import { passwordProblem } from './password-rules.ts';
+import { generatePassword } from '#lib/generated-password.ts';
+import { passwordProblem } from '#lib/password-rules.ts';
 
 const SAMPLES = 2000;
 const CHARACTER_COUNT = 47;

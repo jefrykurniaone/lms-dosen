@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidUsername, normalizeUsername } from './username.ts';
+import { isValidUsername, normalizeUsername } from '#lib/username.ts';
 
 describe('normalizeUsername', () => {
 	it.each([

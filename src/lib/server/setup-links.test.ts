@@ -1,5 +1,13 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hashPasswordKey } from '#lib/server/password-hash.ts';
+import {
+	hashSetupToken,
+	internalEmail,
+	isSetupToken,
+	newSetupToken,
+	SETUP_LINK_TTL_MS
+} from '#lib/server/setup-links.ts';
 import {
 	count,
 	everyStoredValue,
@@ -11,14 +19,6 @@ import {
 	send,
 	signIn
 } from '../../../test/setup.ts';
-import { hashPasswordKey } from './password-hash.ts';
-import {
-	hashSetupToken,
-	internalEmail,
-	isSetupToken,
-	newSetupToken,
-	SETUP_LINK_TTL_MS
-} from './setup-links.ts';
 
 const USERNAME = SAMPLE_USERNAME;
 const NAME = SAMPLE_NAME;

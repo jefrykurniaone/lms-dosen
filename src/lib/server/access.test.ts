@@ -1,6 +1,12 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+	listOpenSections,
+	manageSection,
+	openSection,
+	requireLecturer
+} from '#lib/server/access.ts';
+import {
 	count,
 	createAccount,
 	createSampleSection,
@@ -8,7 +14,6 @@ import {
 	send,
 	type TestAccount
 } from '../../../test/setup.ts';
-import { listOpenSections, manageSection, openSection, requireLecturer } from './access.ts';
 
 type Persona = 'owner' | 'other lecturer' | 'active' | 'removed' | 'other section' | 'anonymous';
 

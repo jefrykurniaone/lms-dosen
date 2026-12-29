@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { EnrollmentView } from '#lib/server/enrollments.ts';
 import {
 	createAccount,
 	createSampleSection,
@@ -9,7 +10,6 @@ import {
 	send,
 	type TestAccount
 } from '../../../test/setup.ts';
-import type { EnrollmentView } from './enrollments.ts';
 
 const STUDENT_NUMBER = '00012345';
 const MISSING_ID = '00000000-0000-4000-8000-00000000dead';

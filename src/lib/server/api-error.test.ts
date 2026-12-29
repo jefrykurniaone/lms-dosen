@@ -2,7 +2,6 @@ import { env, exports } from 'cloudflare:workers';
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { handle } from '../../hooks.server.ts';
 import {
 	ApiError,
 	apiErrorForStatus,
@@ -11,7 +10,8 @@ import {
 	readJson,
 	toApiError,
 	validationFailed
-} from './api-error.ts';
+} from '#lib/server/api-error.ts';
+import { handle } from '../../hooks.server.ts';
 
 const ORIGIN = 'https://lms.example';
 const INTERNAL_ERROR_BODY = {

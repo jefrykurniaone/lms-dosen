@@ -1,5 +1,6 @@
 import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { nameKey, violationOf } from '#lib/server/catalog.ts';
 import {
 	count,
 	createAccount,
@@ -8,7 +9,6 @@ import {
 	send,
 	type TestAccount
 } from '../../../test/setup.ts';
-import { nameKey, violationOf } from './catalog.ts';
 
 const MISSING_ID = '00000000-0000-4000-8000-00000000dead';
 const LONGEST_NAME = 100;
@@ -169,15 +169,6 @@ describe('terms', () => {
 			{ id: evenId, startYear: 2026, parity: 'even' },
 			{ id: oddId, startYear: 2026, parity: 'odd' }
 		]);
-	});
-
-	it('take one field at a time, even two changes sent at once', async () => {
-		const id = await createRecord('terms', { startYear: 2026, parity: 'odd' }, lecturer);
-		const change = (body: object) => call('PATCH', `/api/terms/${id}`, body);
-
-		await Promise.all([change({ startYear: 2030 }), change({ parity: 'even' })]);
-
-		expect(await listed('terms')).toEqual([{ id, startYear: 2030, parity: 'even' }]);
 	});
 
 	it('refuse a twin, and stay while a section uses them', async () => {

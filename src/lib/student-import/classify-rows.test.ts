@@ -7,7 +7,7 @@ import {
 	numbersToPreview,
 	studentsToEnroll,
 	type ImportRow
-} from './classify-rows.ts';
+} from '#lib/student-import/classify-rows.ts';
 
 const LONGEST_NAME = 'x'.repeat(100);
 
