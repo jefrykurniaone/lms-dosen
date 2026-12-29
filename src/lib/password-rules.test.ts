@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MINIMUM_PASSWORD_LENGTH, passwordProblem } from './password-rules.ts';
+import { MINIMUM_PASSWORD_LENGTH, passwordProblem } from '#lib/password-rules.ts';
 
 describe('passwordProblem', () => {
 	it('asks for at least 8 characters', () => {

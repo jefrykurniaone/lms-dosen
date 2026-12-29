@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lookUpSession } from '#lib/server/auth.ts';
 import {
 	count,
 	createAccount,
@@ -8,7 +9,6 @@ import {
 	signIn,
 	type TestAccount
 } from '../../../test/setup.ts';
-import { lookUpSession } from './auth.ts';
 
 type BuiltManifest = { manifest: { routes: { id: string; endpoint: unknown }[] } };
 

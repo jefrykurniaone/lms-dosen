@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAX_FAILED_ATTEMPTS } from '#lib/server/login-attempts.ts';
 import {
 	createAccount,
 	createSampleSection,
@@ -11,7 +12,6 @@ import {
 	signIn,
 	type TestAccount
 } from '../../../test/setup.ts';
-import { MAX_FAILED_ATTEMPTS } from './login-attempts.ts';
 
 const STUDENT_NUMBER = '00012345';
 const NEW_KEY = 'c'.repeat(64);

@@ -1,6 +1,6 @@
 import { exports } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest } from './api-client.ts';
+import { apiRequest } from '#lib/api-client.ts';
 
 const ORIGIN = 'https://lms.example';
 

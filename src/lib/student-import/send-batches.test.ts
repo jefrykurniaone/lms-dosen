@@ -1,15 +1,6 @@
 import { exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-	count,
-	createAccount,
-	createSampleSection,
-	enroll,
-	ORIGIN,
-	signIn as signInWithKey,
-	type TestAccount
-} from '../../../test/setup.ts';
-import { derivePasswordKey } from '../password-key.ts';
+import { derivePasswordKey } from '#lib/password-key.ts';
 import {
 	continueImport,
 	fetchPreviews,
@@ -19,7 +10,16 @@ import {
 	stopImport,
 	STUDENTS_PER_BATCH,
 	STUDENTS_PER_PREVIEW
-} from './send-batches.ts';
+} from '#lib/student-import/send-batches.ts';
+import {
+	count,
+	createAccount,
+	createSampleSection,
+	enroll,
+	ORIGIN,
+	signIn as signInWithKey,
+	type TestAccount
+} from '../../../test/setup.ts';
 
 type Answer = (send: () => Promise<Response>) => Promise<Response>;
 

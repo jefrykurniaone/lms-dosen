@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { derivePasswordKey, isPasswordKey, PASSWORD_KEY_ITERATIONS } from './password-key.ts';
+import { derivePasswordKey, isPasswordKey, PASSWORD_KEY_ITERATIONS } from '#lib/password-key.ts';
 
 const USERNAME = 'dosen.contoh';
 const PASSWORD = 'Kopi-Tubruk-2026';

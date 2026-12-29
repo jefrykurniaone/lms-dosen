@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getAuth, requireSession, revokeSessions, SESSION_TTL_SECONDS } from '#lib/server/auth.ts';
+import { MAX_FAILED_ATTEMPTS } from '#lib/server/login-attempts.ts';
 import {
 	count,
 	createLecturer,
@@ -11,8 +13,6 @@ import {
 	send,
 	signIn
 } from '../../../test/setup.ts';
-import { getAuth, requireSession, revokeSessions, SESSION_TTL_SECONDS } from './auth.ts';
-import { MAX_FAILED_ATTEMPTS } from './login-attempts.ts';
 
 type Endpoint = { path?: string; options: { method: string | string[] } };
 

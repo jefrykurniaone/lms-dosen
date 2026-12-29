@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import writeExcelFile, { type Row } from 'write-excel-file/universal-single-thread';
-import { FILE_LIMITS } from './classify-rows.ts';
-import { parseWorkbook } from './parse-workbook.ts';
-import { buildPasswordList } from './password-list.ts';
+import { FILE_LIMITS } from '#lib/student-import/classify-rows.ts';
+import { parseWorkbook } from '#lib/student-import/parse-workbook.ts';
+import { buildPasswordList } from '#lib/student-import/password-list.ts';
 
 const HEADINGS: Row = ['NIM', 'Nama'];
 const NAME = 'Mahasiswa Contoh 1';

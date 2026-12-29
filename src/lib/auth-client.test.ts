@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiRequestError } from './api-client.ts';
-import { failureCode, readSetupLink } from './auth-client.ts';
+import { ApiRequestError } from '#lib/api-client.ts';
+import { failureCode, readSetupLink } from '#lib/auth-client.ts';
 
 const TOKEN = '0123456789abcdef'.repeat(4);
 const USERNAME = 'dosen.contoh';
