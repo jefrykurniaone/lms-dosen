@@ -31,6 +31,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 ## API
 
 - Endpoints live in `src/routes/api/<plural-noun>/+server.ts` and answer with `Response.json(...)`. JSON is camelCase, timestamps are ISO 8601 UTC, and the HTTP status is honest.
+- `/api/auth/sign-in/username`, `/api/auth/sign-out` and `/api/auth/get-session` follow the Better Auth names on purpose, so the plural-noun rule does not apply to them.
 - Every error has one shape, with `fields` empty when no field is at fault:
 
   ```json
