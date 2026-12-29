@@ -27,18 +27,22 @@ async function showSessionError(page: Page) {
 	return toast;
 }
 
+function linearChannel(channel: number): number {
+	const value = channel / 255;
+	return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
 function relativeLuminance(color: string): number {
-	const [red, green, blue] = (color.match(/\d+(\.\d+)?/g) ?? []).map((channel) => {
-		const value = Number(channel) / 255;
-		return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-	});
+	const channels = (color.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+	const [red = NaN, green = NaN, blue = NaN] = channels.map(linearChannel);
 	return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
 function contrastRatio(first: string, second: string): number {
-	const [darker, lighter] = [relativeLuminance(first), relativeLuminance(second)].sort(
-		(a, b) => a - b
-	);
+	const firstLuminance = relativeLuminance(first);
+	const secondLuminance = relativeLuminance(second);
+	const lighter = Math.max(firstLuminance, secondLuminance);
+	const darker = Math.min(firstLuminance, secondLuminance);
 	return (lighter + 0.05) / (darker + 0.05);
 }
 
@@ -98,7 +102,10 @@ test('closes with the mouse through a button of at least 24 px', async ({ page }
 	const toast = await showSessionError(page);
 	const close = toast.getByRole('button', { name: 'Tutup' });
 
-	const size = await close.evaluate((element) => element.getBoundingClientRect().toJSON());
+	const size = await close.evaluate((element) => {
+		const { width, height } = element.getBoundingClientRect();
+		return { width, height };
+	});
 	expect(size.width + SUBPIXEL_ERROR_PX).toBeGreaterThanOrEqual(MINIMUM_TARGET_PX);
 	expect(size.height + SUBPIXEL_ERROR_PX).toBeGreaterThanOrEqual(MINIMUM_TARGET_PX);
 	await close.click();
