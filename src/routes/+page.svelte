@@ -5,6 +5,8 @@
 	import { getSessionState } from '#lib/auth-client.ts';
 	import LecturerShell from '#lib/components/LecturerShell.svelte';
 	import SectionForm from '#lib/components/SectionForm.svelte';
+	import StudentSections from '#lib/components/StudentSections.svelte';
+	import StudentShell from '#lib/components/StudentShell.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { SectionView } from '#lib/server/access.ts';
 
@@ -72,9 +74,7 @@
 		{/snippet}
 	</LecturerShell>
 {:else if session.user}
-	<div class="mx-auto w-full max-w-2xl px-4 py-10">
-		<h1 class="text-3xl font-semibold tracking-tight">{m.home_heading()}</h1>
-		<p class="mt-3">{m.home_signed_in_as({ name: session.user.name })}</p>
-		<p class="mt-3 text-muted-foreground">{m.home_description()}</p>
-	</div>
+	<StudentShell heading={m.sections_heading()}>
+		<StudentSections />
+	</StudentShell>
 {/if}
