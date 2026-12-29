@@ -32,16 +32,11 @@ async function signInAsNewLecturer(page: Page, baseURL: string | undefined): Pro
 	return username;
 }
 
-async function post(page: Page, collection: string, body: unknown): Promise<string> {
-	return page.evaluate(
-		async ([path, payload]) => {
-			const headers = { 'content-type': 'application/json' };
-			const response = await fetch(String(path), { method: 'POST', headers, body: payload });
-			const [record] = Object.values(await response.json<Record<string, { id: string }>>());
-			return String(record?.id);
-		},
-		[`/api/${collection}`, JSON.stringify(body)]
-	);
+async function post(page: Page, collection: string, data: object): Promise<string> {
+	const headers = { origin: new URL(page.url()).origin };
+	const response = await page.request.post(`/api/${collection}`, { data, headers });
+	const [record] = Object.values((await response.json()) as Record<string, { id: string }>);
+	return String(record?.id);
 }
 
 async function openCatalog(page: Page, baseURL: string | undefined): Promise<string> {
@@ -114,7 +109,9 @@ test('a section is made from nothing with the keyboard alone', async ({ page, ba
 	await expect(dialog.getByLabel('Untuk prodi')).toHaveValue('');
 	await expectAccessible(page);
 	await page.keyboard.type('Logika\n');
+	await expect(dialog).toHaveCount(0);
 	await activate(page, page.getByRole('button', { name: 'Tambah Semester' }));
+	await expect(dialog.getByLabel('Tahun ajaran mulai')).toBeFocused();
 	await page.keyboard.type('26\n');
 	await expect(dialog.getByText('Isi tahun dari 2000 sampai 2099.')).toBeVisible();
 	await expectAccessible(page);
