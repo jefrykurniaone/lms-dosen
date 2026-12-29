@@ -16,9 +16,11 @@ npm run build -- --mode uji
 npx cf deploy --prebuilt --mode uji
 ```
 
-Always give both `--prebuilt` and `--mode`. `cf deploy` alone builds the default mode, which is meant for local use but carries the name of the production Worker. `--prebuilt` with `--mode` refuses a build made for another mode.
+Always give both `--prebuilt` and `--mode`. `cf deploy` alone builds the default mode, which is meant for local use: its Worker is named `lms-dosen-local` and has the placeholder database id, so it cannot reach the production Worker. `--prebuilt` with `--mode` refuses a build made for another mode.
 
 `--dry-run` added to the second command checks a build without uploading anything.
+
+[Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/) are turned off (`previewUrls: false`), so an old version is not left reachable against the database. The `workers.dev` address of the Worker stays on. A deploy may warn that `workers.dev` is enabled while Preview URLs are disabled; that is the intended setting.
 
 ## Before the first deploy
 
@@ -172,6 +174,7 @@ Checked against the help and the code of `cf`, and with dry runs, but not yet ag
 - The first deploy with `--secrets-file`.
 - Replacing a secret with `cf workers secrets update`, and that the new value is live at once.
 - That the permissions of the workflow token are enough for the migrations and the deploy.
+- That Version URLs are off on a deployed Worker (dashboard, the Worker's **Settings, Domains & Routes**).
 - The region that `running_in_region` reports after `--primary-location-hint apac`.
 - A run of the workflow. GitHub starts it only once the file is on `main`.
 - The rollback and restore commands.

@@ -3,6 +3,7 @@ import { bindings, defineConfig } from 'cf/config';
 export const LOCAL_DATABASE_ID = '00000000-0000-4000-8000-000000000000';
 
 const WORKER_NAME = 'lms-dosen';
+const LOCAL_WORKER_NAME = `${WORKER_NAME}-local`;
 const DATABASE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const LOCAL_MODES = new Set([undefined, 'development', 'production', 'test', 'e2e']);
 const DEPLOYED_MODES = new Map([
@@ -20,7 +21,7 @@ function deployedDatabaseId(mode: string, idVariable: string): string {
 }
 
 function resourcesFor(mode: string | undefined): { name: string; databaseId: string } {
-	if (LOCAL_MODES.has(mode)) return { name: WORKER_NAME, databaseId: LOCAL_DATABASE_ID };
+	if (LOCAL_MODES.has(mode)) return { name: LOCAL_WORKER_NAME, databaseId: LOCAL_DATABASE_ID };
 	const deployed = DEPLOYED_MODES.get(String(mode));
 	if (!deployed) {
 		const known = [...DEPLOYED_MODES.keys()].join(' or ');
@@ -36,6 +37,7 @@ export default defineConfig(({ mode }) => {
 			name,
 			compatibilityDate: '2026-12-01',
 			compatibilityFlags: ['nodejs_als'],
+			previewUrls: false,
 			assets: {
 				notFoundHandling: 'single-page-application',
 				runWorkerFirst: ['/api/*']
