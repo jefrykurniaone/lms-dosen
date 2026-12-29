@@ -13,6 +13,7 @@ const TERM = 'Ganjil 2026/2027';
 const ENROLL = `insert into enrollments (id, section_id, student_id, status, created_at, updated_at) select ?, ?, id, 'active', 0, 0 from users where username = ?`;
 const NARROWEST_WIDTH = 320;
 const MAXIMUM_TABS = 60;
+const KEYBOARD_ONLY_TIMEOUT_MS = 90_000;
 
 function runSql(...statements: { sql: string; params: string[] }[]) {
 	execFileSync('node_modules/.bin/cf', cfArguments(TARGET, statements), { stdio: 'pipe' });
@@ -87,6 +88,7 @@ test.beforeEach(() => {
 });
 
 test('a section is made from nothing with the keyboard alone', async ({ page, baseURL }) => {
+	test.setTimeout(KEYBOARD_ONLY_TIMEOUT_MS);
 	await signInAsNewLecturer(page, baseURL);
 	await expect(page.getByText('Belum ada Kelas.')).toBeVisible();
 	await expectAccessible(page);

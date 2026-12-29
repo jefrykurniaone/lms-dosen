@@ -47,6 +47,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - Endpoints throw and never build error responses. `src/lib/server/api-error.ts` has `ApiError`, `apiErrorForStatus(404)`, `validationFailed(fields)` and `readJson(request)`. `src/hooks.server.ts` shapes the response and logs a 5xx once, without bound query values.
 - A new server hook goes after `handle` in a `sequence`, so its thrown errors get the same shape.
 - `message` is for developers. The screen picks the user's text from `code`.
+- An import is sent in batches of `STUDENTS_PER_BATCH` from `#lib/student-import/send-batches.ts`, each stored once under (Kelas, import ID, batch number): resend a batch unchanged, or get 409 `import_batch_mismatch`.
 - The browser calls the API with `apiRequest` from `#lib/api-client.ts`. It throws `ApiRequestError` with `code`, `status` and `fields`; no answer is `network_error`, and an answer that is not JSON is `unexpected_response`.
 - SvelteKit rejects a cross-site POST, PUT, PATCH or DELETE without a JSON `content-type` before any hook runs. Tests send `content-type: application/json` on those methods.
 
@@ -57,6 +58,9 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - `openSection(headers, sectionId)` from `access.ts` returns `{ user, section }` for its lecturer or an actively enrolled student, else throws 404 `section_not_found`.
 - `manageSection(headers, sectionId)` is `openSection` for a change: a student who may open the Kelas gets 403.
 - Never read `accounts.password` or mount `auth.handler`, because a password may only be checked after `login-attempts.ts` has recorded the attempt. Check one with `checkPassword` and hash a new one with `storedPasswordHash`, both from `auth.ts`.
+- ESLint rejects importing `password-hash.ts`, or `getAuth`, outside `auth.ts` and tests. A new config block that sets `no-restricted-imports` or `no-restricted-syntax` replaces that fence.
+- Make an initial password with `generatePassword()` from `#lib/generated-password.ts`.
+- While `mustChangePassword` is set, a hook answers 403 `password_change_required` on every API address except the session check, logout and `/api/password-changes`. The list is in `src/lib/server/password-gate.ts`.
 - `SERVER_SECRET` needs at least 32 characters, or every API address answers 500 `server_misconfigured`. Server code reads it through `serverSecret()` from `auth.ts`.
 - A local server takes it from `.dev.vars` (copy `.dev.vars.example`, never commit it). `npm run dev` reads that file once, at start, through Node's env file: restart after a change. A value already set in the shell wins.
 - A secret starting with `insecure-test-only-` is public and works only in the test builds, which set their own.
@@ -70,6 +74,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 
 ## Tests
 
+- A module that Vitest runs imports Paraglide messages as types only.
 - Test behaviour through the public interface, beside the source: `<name>.test.ts`. Files named `+*` belong to routes, so a route test is `<route>.test.ts` in the same folder.
 - Call an endpoint with `exports.default!.fetch('https://lms.example/api/...')` and read D1 through `env.DB`, both from `cloudflare:workers`.
 - `test/setup.ts` empties every binding and reapplies the migrations before each test.
