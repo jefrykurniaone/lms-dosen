@@ -1,3 +1,4 @@
 package-lock.json
 drizzle/
 src/lib/paraglide/
+docs/spec-*.md
