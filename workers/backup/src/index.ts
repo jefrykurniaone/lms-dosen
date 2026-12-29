@@ -2,6 +2,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import { copyKey, deleteOldCopies } from './retention.ts';
 
 const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4';
+const INSTANCE_ALREADY_EXISTS = '(instance.already_exists)';
 const WAIT_FOR_THE_EXPORT = {
 	retries: { limit: 20, delay: '10 seconds', backoff: 'constant' }
 } as const;
@@ -12,6 +13,7 @@ type ExportState = {
 	result?: { signed_url?: string };
 };
 type ExportAnswer = { success?: boolean; errors?: { code: number }[]; result?: ExportState | null };
+type BackupParams = { scheduledTime?: number };
 
 async function askExport(env: Env, bookmark?: string): Promise<ExportState> {
 	const address = `${CLOUDFLARE_API}/accounts/${env.ACCOUNT_ID}/d1/database/${env.DATABASE_ID}/export`;
@@ -54,9 +56,9 @@ async function storeExport(env: Env, bookmark: string, key: string): Promise<num
 	return stored.size;
 }
 
-export class BackupWorkflow extends WorkflowEntrypoint<Env> {
-	async run(event: WorkflowEvent<unknown>, step: WorkflowStep) {
-		const key = copyKey(event.timestamp);
+export class BackupWorkflow extends WorkflowEntrypoint<Env, BackupParams> {
+	async run(event: WorkflowEvent<BackupParams>, step: WorkflowStep) {
+		const key = copyKey(new Date(event.payload?.scheduledTime ?? event.timestamp));
 		const bookmark = await step.do('start the export', () => startExport(this.env));
 		const size = await step.do('store the export', WAIT_FOR_THE_EXPORT, () =>
 			storeExport(this.env, bookmark, key)
@@ -67,3 +69,21 @@ export class BackupWorkflow extends WorkflowEntrypoint<Env> {
 		return { key, size, deleted };
 	}
 }
+
+async function startScheduledBackup(
+	backups: Workflow<BackupParams>,
+	scheduledTime: number
+): Promise<void> {
+	const moment = new Date(scheduledTime).toISOString().replaceAll(/[:.]/g, '-');
+	try {
+		await backups.create({ id: `scheduled-${moment}`, params: { scheduledTime } });
+	} catch (error) {
+		if (!(error instanceof Error) || !error.message.includes(INSTANCE_ALREADY_EXISTS)) throw error;
+	}
+}
+
+export default {
+	async scheduled({ scheduledTime }, _env, context) {
+		await startScheduledBackup(context.exports.BackupWorkflow, scheduledTime);
+	}
+} satisfies ExportedHandler<Env>;

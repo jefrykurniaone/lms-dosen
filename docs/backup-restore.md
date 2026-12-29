@@ -6,12 +6,14 @@
 
 A second, small Worker copies the D1 database to its own R2 bucket every Sunday at 02:00 WIB (Saturday 19:00 UTC). It has no web address, so nobody can start or read a backup through the internet.
 
+The Worker has a [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/) `0 19 * * SAT`. At that time it starts one run of the backup Workflow, which does the copy. A schedule delivered twice still makes one copy. Cloudflare numbers the days of a Cron Trigger from 1 = Sunday, so write the day by name.
+
 | Environment | Mode       | Backup Worker, Workflow and bucket | Database id variable      |
 | ----------- | ---------- | ---------------------------------- | ------------------------- |
 | Test        | `uji`      | `lms-dosen-backup-uji`             | `D1_DATABASE_ID_UJI`      |
 | Production  | `produksi` | `lms-dosen-backup`                 | `D1_DATABASE_ID_PRODUKSI` |
 
-- Each copy is one SQL file, named after the UTC time it was made: `d1-2027-01-02T19-00-00Z.sql`.
+- Each copy is one SQL file, such as `d1-2027-01-02T19-00-00Z.sql`. The name holds the UTC time of the schedule, or the time the run started when it was started by hand.
 - The newest 8 copies are kept. Older ones are deleted only after a new copy is stored and is not empty. A failed or empty export deletes nothing.
 - Only files with that name pattern are counted or deleted.
 - Only the database is copied, not files kept in R2.
@@ -135,9 +137,9 @@ Do this on the test environment, after [setting up](#set-up-once-for-each-enviro
 npx cf r2 objects list --bucket-name lms-dosen-backup --prefix d1-
 ```
 
-The list must hold a file named with the date of last Saturday and the hour 19, such as `d1-2027-01-02T19-00-00Z.sql` (02:00 WIB on Sunday is 19:00 UTC on Saturday), with a `size` above 0. If it does not, this week's backup failed. A file made by hand does not count: it shows that the Worker works, not that the schedule does.
+The list must hold a file named with the date of last Saturday and the time 19-00-00, such as `d1-2027-01-02T19-00-00Z.sql` (02:00 WIB on Sunday is 19:00 UTC on Saturday), with a `size` above 0. If it does not, this week's backup failed. A file made by hand does not count: it shows that the Workflow works, not that the schedule does.
 
-To see why, look at the Workflow. The free plan keeps this history for only 3 days, so do it by Tuesday:
+To see why, first look at the Workflow. The free plan keeps this history for only 3 days, so do it by Tuesday. A run started by the schedule has an id such as `scheduled-2027-01-02T19-00-00-000Z`:
 
 ```bash
 npx cf workflows instances list --workflow-name lms-dosen-backup
@@ -146,12 +148,17 @@ npx cf workflows instances get <instance id> --workflow-name lms-dosen-backup
 
 | What you see                                   | What it means                                                          |
 | ---------------------------------------------- | ---------------------------------------------------------------------- |
-| No instance for that Saturday                  | The schedule did not start. Check that the backup Worker is deployed.  |
+| No run for that Saturday                       | The schedule did not start the Workflow. See below.                    |
 | `The D1 export API answered HTTP 401` or `403` | The token is wrong, expired or lacks D1 Edit. Replace it (below).      |
 | `D1 reported that the export failed`           | D1 could not export. Make a backup by hand later.                      |
 | `The export is not ready yet`                  | The export took longer than the Worker waits, a little over 3 minutes. |
 | `The dump download failed`                     | The finished file could not be fetched. Make a backup by hand.         |
 | `The dump is empty or has no Content-Length`   | The export gave no usable file. Nothing was stored or deleted.         |
+
+**No run for that Saturday.** Look at the schedule itself: in the dashboard, open **Workers & Pages**, then `lms-dosen-backup`, **Settings**, **Trigger Events**, **View events**. It lists the last 100 times the Cron Trigger started the Worker.
+
+- **No event.** The trigger did not fire. Check under **Trigger Events** that `0 19 * * SAT` is still there, and deploy the backup Worker again if it is not. A new or changed trigger can take 15 minutes to work.
+- **A failed event.** The Worker could not start the Workflow. The reason is in the logs of the Worker, under its **Observability** tab. Make a backup by hand.
 
 To make a backup by hand:
 
@@ -170,6 +177,8 @@ npx cf workers secrets update D1_EXPORT_TOKEN --worker lms-dosen-backup --type s
 ## Set up, once for each environment
 
 The commands below are for production. For the test environment, use the test names from the table above and `--mode uji`. The environment's database must exist ([deploy.md](deploy.md)). R2 may ask for a payment card when it is first switched on.
+
+The free plan is enough. It allows 5 Cron Triggers in the whole account, and each environment with a backup Worker uses one. The test backup runs every week too.
 
 1. Create the bucket:
 
@@ -220,8 +229,10 @@ npm run deploy:backup -- --mode uji
 Checked with tests in a local Workers runtime, dry runs, the help of `cf` and the Cloudflare documentation, but not against a real account:
 
 - The restore itself, by either way.
-- A deploy of the backup Worker, a start by its schedule, and its use of CPU time on the free plan.
+- A complete deploy of the backup Worker, and a start by its Cron Trigger.
+- That the free plan is enough in practice: 10 ms of CPU time for the schedule and for each step of the Workflow, and 50 outgoing requests per invocation.
+- That a second delivery of the same schedule is recognised outside the local runtime.
 - The answer of the D1 export API. The code reads the download address where the API reference and `wrangler` read it; the Workflows example in Cloudflare's documentation reads another place. Also that a retry can ask for a finished export again.
 - Loading a backup file with `wrangler d1 execute`, and pointing the app at the loaded database.
-- That the permissions of the GitHub Actions token are enough to deploy a Workflow with a bucket.
+- That the permissions of the GitHub Actions token are enough to deploy a Workflow, a Cron Trigger and a bucket.
 - Replacing the token with `cf workers secrets update`.

@@ -1,9 +1,9 @@
-import { bindings, defineConfig, exports } from 'cf/config';
+import { bindings, defineConfig, exports, triggers } from 'cf/config';
 import { LOCAL_DATABASE_ID } from '../../cloudflare.config.ts';
 import * as entrypoint from './src/index.ts' with { type: 'cf-worker' };
 
 const WORKER_NAME = 'lms-dosen-backup';
-const SUNDAY_0200_WIB_IN_UTC = '0 19 * * 6';
+const SUNDAY_0200_WIB_IN_UTC = '0 19 * * SAT';
 const DATABASE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const ACCOUNT_ID = /^[0-9a-f]{32}$/;
 const LOCAL_ACCOUNT_ID = '0'.repeat(32);
@@ -50,8 +50,9 @@ export default defineConfig(({ mode }) => {
 			compatibilityDate: '2026-12-01',
 			workersDev: false,
 			previewUrls: false,
+			triggers: [triggers.scheduled({ schedule: SUNDAY_0200_WIB_IN_UTC })],
 			exports: {
-				BackupWorkflow: exports.workflow({ name, schedules: [SUNDAY_0200_WIB_IN_UTC] })
+				BackupWorkflow: exports.workflow({ name })
 			},
 			env: {
 				ACCOUNT_ID: bindings.text(accountId),
