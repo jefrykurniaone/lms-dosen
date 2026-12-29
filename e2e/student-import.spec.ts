@@ -292,7 +292,7 @@ test('the screens fit the narrowest width in both languages', async ({ page, bas
 		await dialog.getByLabel(file).setInputFiles(FIXTURE);
 		await expect(dialog.getByRole('table')).toBeVisible();
 		expect(await widthOf(page.locator('html'))).toBe(NARROWEST_WIDTH);
-		expect(await widthOf(dialog)).toBeLessThanOrEqual(NARROWEST_WIDTH);
+		expect(await dialog.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
 		await expectAccessible(page);
 		await page.keyboard.press('Escape');
 		await expect(dialog).toHaveCount(0);

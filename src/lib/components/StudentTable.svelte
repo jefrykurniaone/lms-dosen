@@ -19,6 +19,7 @@
 
 	const HEADING = 'py-2 pr-3 font-medium first:pl-4';
 	const CELL = 'py-2 pr-3 align-top wrap-anywhere first:pl-4';
+	const COMPACT = 'max-[390px]:pr-1.5 max-[390px]:first:pl-2';
 	const STATUSES: Record<Exclude<ClassifiedRow['status'], 'problem'>, () => string> = {
 		new: m.import_status_new,
 		has_account: m.import_status_has_account,
@@ -75,22 +76,26 @@
 		{/each}
 	</ul>
 {/if}
-<table class="w-full border-t text-left text-sm">
+<table class={['w-full border-t text-left text-sm', isPreview && 'max-[390px]:text-xs']}>
 	<caption class="sr-only">{caption}</caption>
 	<thead>
 		<tr class="border-b text-muted-foreground">
 			{#each headings as heading (heading)}
-				<th scope="col" class={HEADING}>{heading}</th>
+				<th scope="col" class={[HEADING, isPreview && COMPACT]}>{heading}</th>
 			{/each}
 		</tr>
 	</thead>
 	<tbody>
 		{#each rows as { key, studentNumber, name, preview } (key)}
 			<tr class="border-b">
-				{#if preview}<td class={CELL}>{preview.rowNumber}</td>{/if}
-				<td class={[CELL, 'min-w-21 tabular-nums']}>{studentNumber}</td>
-				<td class={[CELL, 'min-w-24']}>{name}</td>
-				{#if preview}<td class={CELL}>{@render status(preview)}</td>{/if}
+				{#if preview}<td class={[CELL, COMPACT]}>{preview.rowNumber}</td>{/if}
+				<td class={[CELL, 'min-w-21 tabular-nums', preview && [COMPACT, 'max-[390px]:min-w-16']]}>
+					{studentNumber}
+				</td>
+				<td class={[CELL, 'min-w-24', preview && [COMPACT, 'max-[390px]:min-w-17']]}>{name}</td>
+				{#if preview}
+					<td class={[CELL, COMPACT, 'max-[390px]:min-w-19']}>{@render status(preview)}</td>
+				{/if}
 			</tr>
 		{/each}
 	</tbody>
