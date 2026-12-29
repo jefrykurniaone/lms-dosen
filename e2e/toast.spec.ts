@@ -24,6 +24,8 @@ async function showSessionError(page: Page) {
 	await page.goto('/');
 	const toast = toastWith(page, SESSION_UNAVAILABLE);
 	await expect(toast).toBeVisible();
+	await expect(page).toHaveURL(/\/login$/);
+	await expect(page.getByRole('button', { name: 'Masuk' })).toBeVisible();
 	return toast;
 }
 
