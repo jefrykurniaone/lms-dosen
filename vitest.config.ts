@@ -46,9 +46,16 @@ const backup = {
 	}
 };
 
+const scripts = {
+	test: {
+		name: 'scripts',
+		include: ['scripts/**/*.test.ts']
+	}
+};
+
 export default defineConfig({
 	test: {
-		projects: [app, backup],
+		projects: [app, backup, scripts],
 		coverage: {
 			enabled: true,
 			provider: 'istanbul',

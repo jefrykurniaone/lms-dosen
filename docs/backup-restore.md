@@ -1,6 +1,6 @@
 # Backup and restore
 
-> **The restore has not been tried yet.** No backup has been made on a real Cloudflare account, and no backup file has been restored. Do the [restore drill](#try-the-restore-once) on the test environment before you rely on this guide.
+> **The restore has not been tried yet.** A backup has been made on the test environment, but no backup file has been loaded into a real D1 database. Do the [restore drill](#try-the-restore-once) on the test environment before you rely on this guide.
 
 ## What is backed up
 
@@ -18,8 +18,9 @@ The Worker has a [Cron Trigger](https://developers.cloudflare.com/workers/config
 - Only files with that name pattern are counted or deleted.
 - Only the database is copied, not files kept in R2.
 - The database may not answer queries while it is exported.
+- D1's export changes one rare kind of text: if it holds both a line break and the two characters `\n`, those two characters come back as a line break. This was seen on a local D1 database.
 
-A copy holds student names, student numbers and password hashes. Never put one in this repository.
+A copy holds student names, student numbers, password hashes and sign-in sessions. Never put one in this repository.
 
 ## Which way to restore
 
@@ -42,7 +43,11 @@ The answer includes the bookmark of the moment before the restore. Keep it: rest
 
 ## From a backup file
 
-A backup file goes into a **new, empty** database, and the app is then pointed at it.
+A backup file goes into a **new, empty** database, and the app is then pointed at it. Run the commands in the project folder.
+
+**Put the file in order before you load it.** D1 writes the tables, each with its rows, in the order they were created, so some rows come before the table they point at. Loading such a file stops with `no such table: main.users`. `scripts/order-backup.ts` writes a new file in which every table comes after the tables it points at.
+
+The file holds password hashes and sign-in sessions. Keep it in a private folder outside the repository, and delete the folder when you are done.
 
 1. Find the newest copy made before the damage:
 
@@ -55,23 +60,34 @@ A backup file goes into a **new, empty** database, and the app is then pointed a
    ```bash
    work=$(mktemp -d)
    npx cf r2 objects get <file name> --bucket-name lms-dosen-backup > "$work/backup.sql"
+   wc -c "$work/backup.sql"
    ```
 
-3. Create the empty database and copy the `uuid` from the answer:
+   `mktemp -d` makes a folder that only you can open. The number that `wc` prints must equal the `size` in the list, because a file that was cut off is not always noticed later.
+
+3. Put the file in order:
+
+   ```bash
+   node scripts/order-backup.ts "$work/backup.sql" "$work/ordered.sql"
+   ```
+
+   It works on your computer only. It writes the new file when both files hold the same tables, rows and indexes and no foreign key is broken, and it never prints a row. When it stops, it writes nothing and says why.
+
+4. Create the empty database and copy the `uuid` from the answer:
 
    ```bash
    npx cf d1 create --name lms-dosen-pulih --primary-location-hint apac
    ```
 
-4. Load the file into it. This needs `wrangler`, which is installed with the project, because `cf` cannot import large files. If it says that you are not signed in, run `npx wrangler login` first:
+5. Load the new file into it. This needs `wrangler`, which is installed with the project, because `cf` cannot import large files. If it says that you are not signed in, run `npx wrangler login` first:
 
    ```bash
-   npx wrangler d1 execute lms-dosen-pulih --remote --file "$work/backup.sql"
+   npx wrangler d1 execute lms-dosen-pulih --remote --file "$work/ordered.sql"
    ```
 
-5. [Compare the row counts](#compare-row-counts) with the damaged database. Differences are expected here. Check that each one is explained by the damage or by work done after the copy was made.
+6. [Compare the row counts](#compare-row-counts) with the damaged database. Differences are expected here. Check that each one is explained by the damage or by work done after the copy was made.
 
-6. Point **both** Workers at the new database. Without the second deploy, the backup keeps copying the old one.
+7. Point **both** Workers at the new database. Without the second deploy, the backup keeps copying the old one.
 
    ```bash
    export CLOUDFLARE_ACCOUNT_ID=<account id>
@@ -87,9 +103,9 @@ A backup file goes into a **new, empty** database, and the app is then pointed a
 
    Then set the GitHub Actions variable `D1_DATABASE_ID_PRODUKSI` to the new uuid. Otherwise the next deploy goes back to the old database.
 
-7. Sign in to the app and check the data. The server secret stays on the app Worker, so passwords keep working.
+8. Sign in to the app and check the data. The server secret stays on the app Worker, so passwords keep working.
 
-8. Delete the downloaded file: `rm -r "$work"`.
+9. Delete the folder with both files: `rm -r "$work"`.
 
 ## Compare row counts
 
@@ -112,7 +128,7 @@ Do this on the test environment, after [setting up](#set-up-once-for-each-enviro
    npx cf workflows instances list --workflow-name lms-dosen-backup-uji
    ```
 
-2. Follow steps 1 to 4 of [From a backup file](#from-a-backup-file), with the bucket `lms-dosen-backup-uji` and a new database named `lms-dosen-uji-pulih`.
+2. Follow steps 1 to 5 of [From a backup file](#from-a-backup-file), with the bucket `lms-dosen-backup-uji` and a new database named `lms-dosen-uji-pulih`.
 
 3. Compare. Every table must have the same number of rows:
 
@@ -120,7 +136,7 @@ Do this on the test environment, after [setting up](#set-up-once-for-each-enviro
    node scripts/compare-row-counts.ts --remote --source "$D1_DATABASE_ID_UJI" --restored <uuid of the new database>
    ```
 
-4. Delete the drill database and the file:
+4. Delete the drill database and the folder:
 
    ```bash
    npx cf d1 delete <uuid of the new database>
@@ -224,15 +240,26 @@ npm run build:backup -- --mode uji
 npm run deploy:backup -- --mode uji
 ```
 
+## What has been tried
+
+On the test environment:
+
+- The free plan accepts the deploy of the backup Worker with its Cron Trigger.
+- A backup started by hand finished in 5 seconds with one attempt for each step, and stored a file of 315047 bytes.
+- The `workers.dev` address of the backup Worker answers 404.
+- That file does not load into a local D1 database as it is.
+
+On a local D1 database, an export of the project's tables stops the same way, and loads with every row and index after `order-backup.ts`.
+
 ## Not yet proven
 
 Checked with tests in a local Workers runtime, dry runs, the help of `cf` and the Cloudflare documentation, but not against a real account:
 
-- The restore itself, by either way.
-- A complete deploy of the backup Worker, and a start by its Cron Trigger.
-- That the free plan is enough in practice: 10 ms of CPU time for the schedule and for each step of the Workflow, and 50 outgoing requests per invocation.
+- The restore itself, by either way: loading a file with `wrangler d1 execute --remote`, pointing the app at the loaded database, and Time Travel.
+- `scripts/order-backup.ts` on a real backup file.
+- A start by the Cron Trigger.
+- 10 ms of CPU time for the schedule, and that the free plan's limits (10 ms of CPU time for each step, 50 outgoing requests per invocation) still hold when the database is much larger.
 - That a second delivery of the same schedule is recognised outside the local runtime.
-- The answer of the D1 export API. The code reads the download address where the API reference and `wrangler` read it; the Workflows example in Cloudflare's documentation reads another place. Also that a retry can ask for a finished export again.
-- Loading a backup file with `wrangler d1 execute`, and pointing the app at the loaded database.
+- That a retry can ask for a finished export again.
 - That the permissions of the GitHub Actions token are enough to deploy a Workflow, a Cron Trigger and a bucket.
 - Replacing the token with `cf workers secrets update`.
