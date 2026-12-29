@@ -6,7 +6,7 @@ import { isValidUsername, normalizeUsername } from '../src/lib/username.ts';
 export const P99_CPU_LIMIT_MS = 8;
 
 const MINIMUM_REQUESTS = 200;
-const CONCURRENCY = 2;
+const REQUEST_INTERVAL_MS = 3000;
 const MICROSECONDS_PER_MS = 1000;
 const MINUTE_MS = 60_000;
 const WINDOW_BUCKET_MS = 5 * MINUTE_MS;
@@ -47,8 +47,7 @@ const NOTHING_COUNTED = {
 export class UsageError extends Error {}
 type Settings = ReturnType<typeof readSettings>;
 type Analytics = typeof NOTHING_COUNTED;
-type Send = () => Promise<boolean>;
-type Operation = { name: string; send: Send };
+type Operation = { name: string; send: () => Promise<boolean> };
 type Sent = { name: string; sent: number; answered: number; start: Date; end: Date };
 type Measurement = Sent & { analytics: Analytics };
 
@@ -80,9 +79,7 @@ export function parseAnalytics(answer: Answer): Analytics {
 		throw new Error(`Analytics refused the query: ${reasons}`);
 	}
 	const account = answer.data?.viewer?.accounts?.[0];
-	if (!account) {
-		throw new Error('Analytics returned no account: check CLOUDFLARE_ACCOUNT_ID and the token');
-	}
+	if (!account) throw new Error('No account answered: check CLOUDFLARE_ACCOUNT_ID and the token');
 	const [total] = account.total;
 	if (!total) return NOTHING_COUNTED;
 	return {
@@ -184,32 +181,34 @@ async function hasSession({ origin }: Settings, cookie: string): Promise<boolean
 	return response.ok && Boolean(body.user);
 }
 
-async function sendAll(total: number, send: Send): Promise<number> {
-	let started = 0;
+async function sendPaced(total: number, send: Operation['send']): Promise<number> {
 	let answered = 0;
 	let hasLoggedFailure = false;
-	async function lane(): Promise<void> {
-		while (started < total) {
-			started += 1;
-			try {
-				if (await send()) answered += 1;
-			} catch (error) {
-				if (!hasLoggedFailure) console.log(`a request failed: ${messageOf(error)}`);
-				hasLoggedFailure = true;
-			}
+	for (let index = 0; index < total; index += 1) {
+		const nextStart = Date.now() + REQUEST_INTERVAL_MS;
+		try {
+			if (await send()) answered += 1;
+		} catch (error) {
+			if (!hasLoggedFailure) console.log(`a request failed: ${messageOf(error)}`);
+			hasLoggedFailure = true;
 		}
+		await sleep(Math.max(0, nextStart - Date.now()));
 	}
-	await Promise.all(Array.from({ length: CONCURRENCY }, lane));
 	return answered;
 }
 
-async function sendInOwnWindow(previousEnd: number, sent: number, operation: Operation) {
-	const { name, send } = operation;
+function durationOf(operations: number, requests: number): string {
+	const sending = (operations * requests * REQUEST_INTERVAL_MS) / MINUTE_MS;
+	const waiting = operations * (WINDOW_BUCKET_MS + WINDOW_MARGIN_MS + POLL_DEADLINE_MS);
+	return `Sending takes ${sending} minutes. With the window and analytics waits, at most ${Math.ceil(sending + waiting / MINUTE_MS)} minutes.`;
+}
+
+async function sendInOwnWindow(previousEnd: number, sent: number, { name, send }: Operation) {
 	const earliest = Math.max(Date.now() + WINDOW_MARGIN_MS, previousEnd);
 	const start = (Math.floor(earliest / WINDOW_BUCKET_MS) + 1) * WINDOW_BUCKET_MS;
 	console.log(`${name}: waiting until ${new Date(start + WINDOW_MARGIN_MS).toISOString()}`);
 	await sleep(start + WINDOW_MARGIN_MS - Date.now());
-	const answered = await sendAll(sent, send);
+	const answered = await sendPaced(sent, send);
 	const end = Math.ceil((Date.now() + WINDOW_MARGIN_MS) / MINUTE_MS) * MINUTE_MS;
 	return { name, sent, answered, start: new Date(start), end: new Date(end) };
 }
@@ -222,6 +221,7 @@ async function sendOperations(settings: Settings): Promise<Sent[]> {
 		{ name: 'sign-in', send: async () => Boolean(await signIn(settings, passwordKey)) },
 		{ name: 'session check', send: () => hasSession(settings, cookie) }
 	];
+	console.log(durationOf(operations.length, settings.requests));
 	const results: Sent[] = [];
 	let previousEnd = Date.now();
 	for (const operation of operations) {

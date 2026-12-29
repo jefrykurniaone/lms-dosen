@@ -171,10 +171,7 @@ npx cf d1 time-travel restore <database uuid> --timestamp <ISO 8601 UTC>
 
 Checked against the help and the code of `cf`, and with dry runs, but not yet against a real account:
 
-- The first deploy with `--secrets-file`.
 - Replacing a secret with `cf workers secrets update`, and that the new value is live at once.
 - That the permissions of the workflow token are enough for the migrations and the deploy.
-- That Version URLs are off on a deployed Worker (dashboard, the Worker's **Settings, Domains & Routes**).
-- The region that `running_in_region` reports after `--primary-location-hint apac`.
 - A run of the workflow. GitHub starts it only once the file is on `main`.
 - The rollback and restore commands.
