@@ -6,6 +6,6 @@
 		"types": ["$app/types", "@cloudflare/vitest-plugin/types", "node"],
 		"noUncheckedIndexedAccess": true
 	},
-	"include": ["src", "test", "e2e", "*.ts", "*.js", ".cloudflare/types"],
+	"include": ["src", "test", "e2e", "scripts", "*.ts", "*.js", ".cloudflare/types"],
 	"exclude": ["src/service-worker"]
 }
