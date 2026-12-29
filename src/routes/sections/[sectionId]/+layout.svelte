@@ -14,15 +14,23 @@
 
 	let { children }: Readonly<{ children: Snippet }> = $props();
 
+	const PAGE_LINK =
+		'-mb-px flex min-h-10 items-center border-b-2 border-transparent px-2.5 text-muted-foreground hover:text-foreground focus-visible:-outline-offset-2 aria-[current=page]:border-brand aria-[current=page]:font-medium aria-[current=page]:text-foreground';
+
 	const session = getSessionState();
 	const opened = $state<{ section: SectionView | null }>({ section: null });
 	let status = $state<Status>('loading');
 
+	const isStudentList = $derived(page.route.id === '/sections/[sectionId]/students');
 	const isAnswered = $derived(status === 'ready' || status === 'missing');
 	const heading = $derived.by(() => {
 		if (status === 'missing') return m.section_missing_heading();
 		return opened.section ? labelOf(opened.section) : m.session_loading();
 	});
+
+	const title = $derived(
+		isStudentList ? m.students_title({ name: heading }) : m.section_title({ name: heading })
+	);
 
 	setContext('opened-section', opened);
 
@@ -61,7 +69,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.section_title({ name: heading })}</title>
+	<title>{title}</title>
 </svelte:head>
 
 {#snippet facts()}
@@ -86,6 +94,25 @@
 	{/if}
 {/snippet}
 
+{#snippet pages(sectionId: string)}
+	<nav aria-label={m.section_nav()} class="flex flex-wrap gap-1 border-b px-2">
+		<a
+			href={resolve('/sections/[sectionId]/students', { sectionId })}
+			aria-current={isStudentList ? 'page' : undefined}
+			class={PAGE_LINK}
+		>
+			{m.students_heading()}
+		</a>
+		<a
+			href={resolve('/sections/[sectionId]', { sectionId })}
+			aria-current={isStudentList ? undefined : 'page'}
+			class={PAGE_LINK}
+		>
+			{m.section_nav_settings()}
+		</a>
+	</nav>
+{/snippet}
+
 {#snippet body()}
 	{#if status === 'ready'}
 		{@render children()}
@@ -107,6 +134,9 @@
 
 {#if session.user?.role === 'lecturer'}
 	<LecturerShell {heading} details={opened.section ? facts : undefined}>
+		{#if opened.section}
+			{@render pages(opened.section.id)}
+		{/if}
 		{@render body()}
 	</LecturerShell>
 {:else if session.user}
