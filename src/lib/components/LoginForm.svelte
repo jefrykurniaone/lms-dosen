@@ -8,7 +8,7 @@
 
 	type Props = { username?: string; onsignedin: (user: SessionUser) => void };
 
-	let { username = $bindable(''), onsignedin }: Props = $props();
+	let { username = $bindable(''), onsignedin }: Readonly<Props> = $props();
 
 	const id = $props.id();
 	const FAILURES: Record<string, () => string> = {
@@ -29,6 +29,9 @@
 	);
 	const passwordError = $derived(
 		hasSubmitted && password === '' ? m.login_password_required() : ''
+	);
+	const usernameDescription = $derived(
+		usernameError ? `${id}-username-error ${id}-username-hint` : `${id}-username-hint`
 	);
 
 	function focusFirstEmptyField() {
@@ -78,11 +81,14 @@
 			autocorrect="off"
 			spellcheck={false}
 			aria-invalid={usernameError ? true : undefined}
-			aria-describedby={usernameError ? `${id}-username-error` : undefined}
+			aria-describedby={usernameDescription}
 		/>
 		{#if usernameError}
 			<p id="{id}-username-error" class="text-sm text-destructive">{usernameError}</p>
 		{/if}
+		<p id="{id}-username-hint" class="text-sm text-muted-foreground">
+			{m.login_username_hint()}
+		</p>
 	</div>
 
 	<div class="flex flex-col gap-2">

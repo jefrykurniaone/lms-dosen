@@ -90,8 +90,8 @@
 		return ids.filter(Boolean).join(' ') || undefined;
 	}
 
-	function explain(error: unknown): string {
-		return (FAILURES[failureCode(error)] ?? m.failure_unexpected)();
+	function explain(code: string): string {
+		return (FAILURES[code] ?? m.failure_unexpected)();
 	}
 
 	function openEditor(item: Item | null) {
@@ -126,18 +126,18 @@
 			isEditorOpen = false;
 			toast.success(m.saved({ name }));
 		} catch (error) {
-			failure = explain(error);
+			failure = explain(failureCode(error));
 		} finally {
 			isPending = false;
 		}
 	}
 
-	async function explainRefusal(item: Item, error: unknown) {
-		if (failureCode(error) !== 'in_use') {
-			failure = explain(error);
-			return;
-		}
-		users = await usersOf(item.id).catch(() => []);
+	async function showUsers(item: Item) {
+		users = await usersOf(item.id).catch((lookupError: unknown) => {
+			failureCode(lookupError);
+			failure = m.in_use_list_failed();
+			return [];
+		});
 		await tick();
 		document.getElementById(`${id}-close`)?.focus();
 	}
@@ -153,7 +153,9 @@
 			isRemovalOpen = false;
 			toast.success(m.deleted({ name: nameOf(item) }));
 		} catch (error) {
-			await explainRefusal(item, error);
+			const code = failureCode(error);
+			if (code === 'in_use') await showUsers(item);
+			else failure = explain(code);
 		} finally {
 			isPending = false;
 		}
@@ -277,6 +279,7 @@
 					{/each}
 				</ul>
 			</div>
+			{@render failureBox()}
 			<Button id="{id}-close" class="self-end" onclick={() => (isRemovalOpen = false)}>
 				{m.ui_close()}
 			</Button>

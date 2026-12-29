@@ -5,7 +5,7 @@ import { deleteSessionCookie, setSessionCookie } from 'better-auth/cookies';
 import { betterAuth } from 'better-auth/minimal';
 import { username as usernamePlugin } from 'better-auth/plugins/username';
 import { and, eq, not } from 'drizzle-orm';
-import { ApiError } from '#lib/server/api-error.ts';
+import { ApiError, HTTP_STATUS } from '#lib/server/api-error.ts';
 import { getDb } from '#lib/server/db/client.ts';
 import { accounts, sessions, users, verifications, type UserRole } from '#lib/server/db/schema.ts';
 import {
@@ -39,7 +39,7 @@ const PASSWORDS_STAY_OUTSIDE =
 
 function misconfigured(detail: string): ApiError {
 	return new ApiError({
-		status: 500,
+		status: HTTP_STATUS.INTERNAL_SERVER_ERROR,
 		code: 'server_misconfigured',
 		message: 'Server configuration is incomplete',
 		cause: new Error(detail)
@@ -173,7 +173,7 @@ export async function signIn(username: string, passwordKey: string): Promise<Ope
 	const session = user && (await openSession(user, await storedPasswordHash(passwordKey)));
 	if (!session) {
 		throw new ApiError({
-			status: 401,
+			status: HTTP_STATUS.UNAUTHORIZED,
 			code: 'invalid_credentials',
 			message: 'Username or password is incorrect, or the account is locked'
 		});
@@ -227,7 +227,11 @@ export function lookUpSession(requestHeaders: Headers): Promise<SessionLookup> {
 export async function requireSession(requestHeaders: Headers): Promise<SessionUser> {
 	const { user } = await lookUpSession(requestHeaders);
 	if (!user) {
-		throw new ApiError({ status: 401, code: 'unauthenticated', message: 'Sign in is required' });
+		throw new ApiError({
+			status: HTTP_STATUS.UNAUTHORIZED,
+			code: 'unauthenticated',
+			message: 'Sign in is required'
+		});
 	}
 	return user;
 }
@@ -248,7 +252,7 @@ export function assertSameOrigin(request: Request, url: URL): void {
 	const origin = request.headers.get('origin');
 	if (origin !== null && origin !== url.origin) {
 		throw new ApiError({
-			status: 403,
+			status: HTTP_STATUS.FORBIDDEN,
 			code: 'cross_site_request',
 			message: 'Requests from another site are not allowed'
 		});

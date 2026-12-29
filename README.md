@@ -2,7 +2,7 @@
 
 A web app for one lecturer to share course materials, manage assignments, and publish grades to the students of each class.
 
-Status: the application shell, the quality checks and the lecturer sign-in are in place. Classes come next.
+Status: the lecturer can sign in, set up study programs, courses, terms and classes, add, import and remove students, and reset their passwords. Students can sign in, set their own password and see their classes; course materials, assignments and grades come next.
 
 ## Stack
 

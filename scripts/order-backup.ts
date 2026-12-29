@@ -7,6 +7,8 @@ type Table = { name: string; sql: string; parents: string[] };
 
 const FOREIGN_KEY_VIOLATION = 787;
 const OWNER_ONLY = 0o600;
+const IN_MEMORY = ':memory:';
+const LIST_SEPARATOR = ', ';
 const DEFER_FOREIGN_KEYS = 'PRAGMA defer_foreign_keys=TRUE;';
 const SEQUENCE_TABLE = 'sqlite_sequence';
 const TABLES_SQL =
@@ -47,7 +49,7 @@ function readDump(path: string): string {
 }
 
 function loadDump(dump: string): DatabaseSync {
-	const database = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
+	const database = new DatabaseSync(IN_MEMORY, { enableForeignKeyConstraints: false });
 	try {
 		database.exec(dump);
 	} catch (error) {
@@ -82,7 +84,7 @@ function parentsFirst(tables: Table[]): Table[] {
 	while (waiting.length > 0) {
 		const next = waiting.find(isReady);
 		if (!next) {
-			const names = waiting.map(({ name }) => name).join(', ');
+			const names = waiting.map(({ name }) => name).join(LIST_SEPARATOR);
 			throw new Error(`Cannot order these tables, their foreign keys form a circle: ${names}`);
 		}
 		ordered.push(next);
@@ -100,7 +102,7 @@ function schemaStatements(database: DatabaseSync, where: string, ...values: stri
 function insertStatements(database: DatabaseSync, table: string): string[] {
 	const columnsSql = 'select name from pragma_table_xinfo(?) where hidden = 0';
 	const columns = query(database, columnsSql, table).map(([column]) => quoted(String(column)));
-	const literals = columns.map((column) => `quote(${column})`).join(', ');
+	const literals = columns.map((column) => `quote(${column})`).join(LIST_SEPARATOR);
 	const into = `INSERT INTO ${quoted(table)} (${columns.join(',')})`;
 	return query(database, `select ${literals} from ${quoted(table)}`).map(
 		(row) => `${into} VALUES(${row.join(',')});`
@@ -149,7 +151,7 @@ function sequenceStatements(database: DatabaseSync): string[] {
 function orderedStatements(source: DatabaseSync): string[] {
 	const tables = tablesOf(source);
 	if (tables.length === 0) throw new Error('The file holds no tables, so it is not a backup');
-	const target = new DatabaseSync(':memory:');
+	const target = new DatabaseSync(IN_MEMORY);
 	const statements = [DEFER_FOREIGN_KEYS];
 	const add = (statement: string) => {
 		target.exec(statement);
@@ -170,7 +172,7 @@ function sortedRows(database: DatabaseSync, table: string): unknown[][] {
 	const widthSql = 'select count(*) from pragma_table_xinfo(?) where hidden <> 1';
 	const [[width] = []] = query(database, widthSql, table);
 	const order = Array.from({ length: Number(width) }, (_, index) => `${index + 1} collate binary`);
-	return query(database, `select * from ${quoted(table)} order by ${order.join(', ')}`);
+	return query(database, `select * from ${quoted(table)} order by ${order.join(LIST_SEPARATOR)}`);
 }
 
 function counts(database: DatabaseSync): RowCounts {
@@ -197,11 +199,13 @@ function differences(source: DatabaseSync, ordered: DatabaseSync): string[] {
 function orderBackup(from: string, to: string): string {
 	const source = loadDump(readDump(from));
 	const text = `${orderedStatements(source).join('\n')}\n`;
-	const ordered = new DatabaseSync(':memory:');
+	const ordered = new DatabaseSync(IN_MEMORY);
 	ordered.exec(text);
 	const found = differences(source, ordered);
 	if (found.length > 0) {
-		throw new Error(`Nothing was written, the new file would differ in: ${found.join(', ')}`);
+		throw new Error(
+			`Nothing was written, the new file would differ in: ${found.join(LIST_SEPARATOR)}`
+		);
 	}
 	writeFileSync(to, text, { mode: OWNER_ONLY, flag: 'wx' });
 	const perTable = counts(source);

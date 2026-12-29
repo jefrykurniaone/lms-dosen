@@ -201,6 +201,20 @@ describe('a password reset that must be refused', () => {
 		await expectRefusal({ headers: { cookie: classmate.cookie } }, 403, 'forbidden');
 	});
 
+	it('answers 404 to a student of another section of the same lecturer', async () => {
+		const outsider = await createAccount('00012346', 'student');
+		await enroll(await createSampleSection(lecturer, '1B'), outsider.id);
+
+		await expectRefusal({ headers: { cookie: outsider.cookie } }, 404, 'section_not_found');
+	});
+
+	it('answers 404 to a student removed from this section', async () => {
+		const removed = await createAccount('00012346', 'student');
+		await enroll(sectionId, removed.id, 'removed');
+
+		await expectRefusal({ headers: { cookie: removed.cookie } }, 404, 'section_not_found');
+	});
+
 	it.each([
 		['without a session', { cookie: '' }, 401, 'unauthenticated'],
 		['from another site', { origin: 'https://other.example' }, 403, 'cross_site_request']

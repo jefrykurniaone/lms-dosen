@@ -19,9 +19,15 @@ const FIRST_YEAR = 2000;
 const LAST_YEAR = 2099;
 const CONFLICT = 409;
 const NOT_FOUND = 404;
+const NAME_FIELD = 'name';
+const START_YEAR_FIELD = 'startYear';
+const INVALID = 'invalid';
+const TERM_FIELDS = [START_YEAR_FIELD, 'parity'] as const;
+const UNIQUE = 'unique';
+const FOREIGN_KEY = 'foreign_key';
 const VIOLATIONS: [Violation, string][] = [
-	['unique', 'UNIQUE constraint failed'],
-	['foreign_key', 'FOREIGN KEY constraint failed']
+	[UNIQUE, 'UNIQUE constraint failed'],
+	[FOREIGN_KEY, 'FOREIGN KEY constraint failed']
 ];
 
 const PROGRAM = { id: programs.id, name: programs.name };
@@ -66,7 +72,7 @@ export async function refuseDuplicate<T>(field: string, write: () => Promise<T>)
 	try {
 		return await write();
 	} catch (error) {
-		throw violationOf(error) === 'unique' ? alreadyExists(field) : error;
+		throw violationOf(error) === UNIQUE ? alreadyExists(field) : error;
 	}
 }
 
@@ -74,7 +80,7 @@ export async function refuseWhileInUse<T>(remove: () => Promise<T>): Promise<T> 
 	try {
 		return await remove();
 	} catch (error) {
-		if (violationOf(error) !== 'foreign_key') throw error;
+		if (violationOf(error) !== FOREIGN_KEY) throw error;
 		throw new ApiError({
 			status: CONFLICT,
 			code: 'in_use',
@@ -95,9 +101,9 @@ function foundOrThrow<T>(rows: T[], resource: string): T {
 
 export function nameProblem(value: unknown, maximum = MAXIMUM_NAME_LENGTH): ApiErrorField[] {
 	if (typeof value !== 'string' || nameKey(value) === '') {
-		return [{ field: 'name', code: 'required' }];
+		return [{ field: NAME_FIELD, code: 'required' }];
 	}
-	return value.trim().length > maximum ? [{ field: 'name', code: 'too_long' }] : [];
+	return value.trim().length > maximum ? [{ field: NAME_FIELD, code: 'too_long' }] : [];
 }
 
 export function readNameInput(body: unknown, maximum = MAXIMUM_NAME_LENGTH): NameInput {
@@ -111,7 +117,7 @@ export function readCourseInput(body: unknown): CourseInput {
 	const { name, programId } = (body ?? {}) as Record<string, unknown>;
 	const fields = nameProblem(name);
 	const isProgramValid = programId === null || typeof programId === 'string';
-	if (!isProgramValid) fields.push({ field: 'programId', code: 'invalid' });
+	if (!isProgramValid) fields.push({ field: 'programId', code: INVALID });
 	if (typeof name !== 'string' || !isProgramValid || fields.length > 0) {
 		throw validationFailed(fields);
 	}
@@ -127,14 +133,35 @@ function isStartYear(value: unknown): value is number {
 	);
 }
 
+function parityOf(value: unknown): TermParity | undefined {
+	return TERM_PARITIES.find((known) => known === value);
+}
+
 export function readTermInput(body: unknown): TermInput {
 	const { startYear, parity } = (body ?? {}) as Record<string, unknown>;
-	const knownParity = TERM_PARITIES.find((known) => known === parity);
+	const knownParity = parityOf(parity);
 	const fields: ApiErrorField[] = [];
-	if (!isStartYear(startYear)) fields.push({ field: 'startYear', code: 'invalid' });
-	if (!knownParity) fields.push({ field: 'parity', code: 'invalid' });
+	if (!isStartYear(startYear)) fields.push({ field: START_YEAR_FIELD, code: INVALID });
+	if (!knownParity) fields.push({ field: 'parity', code: INVALID });
 	if (!isStartYear(startYear) || !knownParity) throw validationFailed(fields);
 	return { startYear, parity: knownParity };
+}
+
+function invalidFields(names: readonly string[]): ApiError {
+	return validationFailed(names.map((field) => ({ field, code: INVALID })));
+}
+
+export function readTermChange(body: unknown): Partial<TermInput> {
+	const sent = (body ?? {}) as Record<string, unknown>;
+	const change = {
+		startYear: isStartYear(sent.startYear) ? sent.startYear : undefined,
+		parity: parityOf(sent.parity)
+	};
+	const given = TERM_FIELDS.filter((field) => sent[field] !== undefined);
+	if (given.length === 0) throw invalidFields(TERM_FIELDS);
+	const refused = given.filter((field) => change[field] === undefined);
+	if (refused.length > 0) throw invalidFields(refused);
+	return change;
 }
 
 export function listPrograms(): Promise<Program[]> {
@@ -143,13 +170,13 @@ export function listPrograms(): Promise<Program[]> {
 
 export async function createProgram({ name }: NameInput): Promise<Program> {
 	const row = { ...newRow(), ...namingOf(name) };
-	await refuseDuplicate('name', () => getDb().insert(programs).values(row));
+	await refuseDuplicate(NAME_FIELD, () => getDb().insert(programs).values(row));
 	return { id: row.id, name };
 }
 
 export async function renameProgram(id: string, { name }: NameInput): Promise<Program> {
 	const change = { ...namingOf(name), updatedAt: new Date() };
-	const rows = await refuseDuplicate('name', () =>
+	const rows = await refuseDuplicate(NAME_FIELD, () =>
 		getDb().update(programs).set(change).where(eq(programs.id, id)).returning(PROGRAM)
 	);
 	return foundOrThrow(rows, 'program');
@@ -169,9 +196,9 @@ export function listCourses(): Promise<Course[]> {
 export async function createCourse({ name, programId }: CourseInput): Promise<Course> {
 	const row = { ...newRow(), ...namingOf(name), programId };
 	try {
-		await refuseDuplicate('name', () => getDb().insert(courses).values(row));
+		await refuseDuplicate(NAME_FIELD, () => getDb().insert(courses).values(row));
 	} catch (error) {
-		if (violationOf(error) !== 'foreign_key') throw error;
+		if (violationOf(error) !== FOREIGN_KEY) throw error;
 		throw validationFailed([{ field: 'programId', code: 'not_found' }]);
 	}
 	return { id: row.id, name, programId };
@@ -179,7 +206,7 @@ export async function createCourse({ name, programId }: CourseInput): Promise<Co
 
 export async function renameCourse(id: string, { name }: NameInput): Promise<Course> {
 	const change = { ...namingOf(name), updatedAt: new Date() };
-	const rows = await refuseDuplicate('name', () =>
+	const rows = await refuseDuplicate(NAME_FIELD, () =>
 		getDb().update(courses).set(change).where(eq(courses.id, id)).returning(COURSE)
 	);
 	return foundOrThrow(rows, 'course');
@@ -198,13 +225,13 @@ export function listTerms(): Promise<Term[]> {
 
 export async function createTerm(input: TermInput): Promise<Term> {
 	const row = { ...newRow(), ...input };
-	await refuseDuplicate('startYear', () => getDb().insert(terms).values(row));
+	await refuseDuplicate(START_YEAR_FIELD, () => getDb().insert(terms).values(row));
 	return { id: row.id, ...input };
 }
 
-export async function changeTerm(id: string, input: TermInput): Promise<Term> {
+export async function changeTerm(id: string, input: Partial<TermInput>): Promise<Term> {
 	const change = { ...input, updatedAt: new Date() };
-	const rows = await refuseDuplicate('startYear', () =>
+	const rows = await refuseDuplicate(START_YEAR_FIELD, () =>
 		getDb().update(terms).set(change).where(eq(terms.id, id)).returning(TERM)
 	);
 	return foundOrThrow(rows, 'term');

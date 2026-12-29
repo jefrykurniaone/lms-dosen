@@ -171,6 +171,15 @@ describe('terms', () => {
 		]);
 	});
 
+	it('take one field at a time, even two changes sent at once', async () => {
+		const id = await createRecord('terms', { startYear: 2026, parity: 'odd' }, lecturer);
+		const change = (body: object) => call('PATCH', `/api/terms/${id}`, body);
+
+		await Promise.all([change({ startYear: 2030 }), change({ parity: 'even' })]);
+
+		expect(await listed('terms')).toEqual([{ id, startYear: 2030, parity: 'even' }]);
+	});
+
 	it('refuse a twin, and stay while a section uses them', async () => {
 		await createSampleSection(lecturer);
 		const [used] = (await listed('terms')) as { id: string }[];

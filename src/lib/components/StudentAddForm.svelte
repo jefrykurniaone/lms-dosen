@@ -31,12 +31,14 @@
 
 	const id = $props.id();
 	const EMPTY = { studentNumber: '', name: '' };
+	const NUMBER_FIELD = 'studentNumber';
+	const NAME_FIELD = 'name';
 	const PROBLEMS: Partial<Record<RowProblem, { field: Field; text: () => string }>> = {
-		number_missing: { field: 'studentNumber', text: () => m.student_number_required() },
-		number_invalid: { field: 'studentNumber', text: () => m.student_number_invalid() },
-		name_missing: { field: 'name', text: () => m.name_required() },
+		number_missing: { field: NUMBER_FIELD, text: () => m.student_number_required() },
+		number_invalid: { field: NUMBER_FIELD, text: () => m.student_number_invalid() },
+		name_missing: { field: NAME_FIELD, text: () => m.name_required() },
 		name_too_long: {
-			field: 'name',
+			field: NAME_FIELD,
 			text: () => m.student_name_too_long({ maximum: MAXIMUM_STUDENT_NAME_LENGTH })
 		}
 	};
@@ -110,11 +112,11 @@
 		const [preview] = await fetchPreviews(sectionId, [studentNumber]);
 		const accountName = preview?.accountName ?? name;
 		if (!preview || preview.status === 'unavailable') {
-			reject('studentNumber', m.student_number_unavailable());
+			reject(NUMBER_FIELD, m.student_number_unavailable());
 			return false;
 		}
 		if (preview.status === 'enrolled') {
-			reject('studentNumber', m.student_add_already({ name: accountName }));
+			reject(NUMBER_FIELD, m.student_add_already({ name: accountName }));
 			return false;
 		}
 		const hasAccount = preview.status === 'has_account';
@@ -139,7 +141,7 @@
 		if (!enrolled) return;
 		if (enrolled.outcome === 'refused') {
 			run = null;
-			return reject('studentNumber', m.student_number_unavailable());
+			return reject(NUMBER_FIELD, m.student_number_unavailable());
 		}
 		void onenrolled();
 		await focusOn('result');
@@ -200,8 +202,8 @@
 
 {#snippet form()}
 	<form novalidate onsubmit={submit} class="flex flex-col gap-4">
-		{@render field('studentNumber', m.student_number())}
-		{@render field('name', m.student_name())}
+		{@render field(NUMBER_FIELD, m.student_number())}
+		{@render field(NAME_FIELD, m.student_name())}
 		<div role="alert" class="empty:hidden">
 			{#if failure}
 				<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{failure}</p>
