@@ -14,6 +14,7 @@
 <Sonner
 	theme={theme.current}
 	containerAriaLabel={m.ui_notifications()}
+	closeButton
 	closeButtonAriaLabel={m.ui_close()}
 	class="toaster group"
 	style="--normal-bg: var(--color-popover); --normal-text: var(--color-popover-foreground); --normal-border: var(--color-border); font-family: inherit;"
@@ -33,7 +34,7 @@
 		<CircleCheckIcon class="size-4" />
 	{/snippet}
 	{#snippet errorIcon()}
-		<OctagonXIcon class="size-4" />
+		<OctagonXIcon class="size-4 text-destructive" />
 	{/snippet}
 	{#snippet infoIcon()}
 		<InfoIcon class="size-4" />

@@ -18,6 +18,8 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import '../app.css';
 
+	const UNTIL_CLOSED = { duration: Number.POSITIVE_INFINITY };
+
 	let { children }: Readonly<{ children: Snippet }> = $props();
 
 	const session = $state<SessionState>({ user: null });
@@ -32,7 +34,7 @@
 			session.user = await fetchSessionUser();
 		} catch (error) {
 			failureCode(error);
-			toast.error(m.session_unavailable());
+			toast.error(m.session_unavailable(), UNTIL_CLOSED);
 		} finally {
 			isSessionKnown = true;
 		}
@@ -47,7 +49,7 @@
 			await goto(resolve('/login'));
 		} catch (error) {
 			failureCode(error);
-			toast.error(m.sign_out_failed());
+			toast.error(m.sign_out_failed(), UNTIL_CLOSED);
 		} finally {
 			isSigningOut = false;
 		}
