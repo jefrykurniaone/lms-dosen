@@ -19,6 +19,8 @@
 	import '../app.css';
 
 	const UNTIL_CLOSED = { duration: Number.POSITIVE_INFINITY };
+	const SESSION_TOAST_ID = 'session-unavailable';
+	const SIGN_OUT_TOAST_ID = 'sign-out-failed';
 
 	let { children }: Readonly<{ children: Snippet }> = $props();
 
@@ -34,7 +36,7 @@
 			session.user = await fetchSessionUser();
 		} catch (error) {
 			failureCode(error);
-			toast.error(m.session_unavailable(), UNTIL_CLOSED);
+			toast.error(m.session_unavailable(), { ...UNTIL_CLOSED, id: SESSION_TOAST_ID });
 		} finally {
 			isSessionKnown = true;
 		}
@@ -45,11 +47,12 @@
 		isSigningOut = true;
 		try {
 			await signOut();
+			toast.dismiss(SIGN_OUT_TOAST_ID);
 			session.user = null;
 			await goto(resolve('/login'));
 		} catch (error) {
 			failureCode(error);
-			toast.error(m.sign_out_failed(), UNTIL_CLOSED);
+			toast.error(m.sign_out_failed(), { ...UNTIL_CLOSED, id: SIGN_OUT_TOAST_ID });
 		} finally {
 			isSigningOut = false;
 		}
