@@ -13,7 +13,7 @@ const LOGIN_FAILED =
 	'Username atau password salah, atau akun sedang terkunci. Akun terkunci 15 menit setelah 5 kali salah.';
 const LINK_REJECTED =
 	'Tautan ini sudah dipakai atau sudah kedaluwarsa. Minta tautan baru kepada pengelola LMS.';
-const SIGNED_IN = `Anda masuk sebagai ${NAME}.`;
+const HOME_HEADING = 'Kelas saya';
 const NARROWEST_WIDTH = 320;
 const SEVEN_DAYS_S = 7 * 24 * 60 * 60;
 const CLOCK_TOLERANCE_S = 120;
@@ -51,6 +51,11 @@ async function signIn(page: Page, password = PASSWORD) {
 	await page.getByLabel('Username').fill(USERNAME);
 	await page.getByLabel('Password').fill(password);
 	await page.getByRole('button', { name: 'Masuk' }).click();
+}
+
+async function expectSignedIn(page: Page) {
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(HOME_HEADING);
+	await expect(page.getByRole('banner')).toContainText(NAME);
 }
 
 async function createLecturer(page: Page, baseURL: string | undefined) {
@@ -137,8 +142,7 @@ test('a lecturer signs in with the keyboard, and only the key leaves the browser
 	await page.keyboard.press('Enter');
 
 	await expect(page).toHaveURL(/\/$/);
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Selamat datang di LMS');
-	await expect(page.getByText(SIGNED_IN)).toBeVisible();
+	await expectSignedIn(page);
 	await expect(page).toHaveTitle('Beranda | LMS');
 	await expectAccessible(page);
 	expect(bodyOf(requests, SIGN_IN_API)).toEqual({ username: USERNAME, passwordKey: PASSWORD_KEY });
@@ -158,10 +162,10 @@ test('a lecturer signs in with the keyboard, and only the key leaves the browser
 test('a session survives a reload and ends with Keluar', async ({ page, context, baseURL }) => {
 	await createLecturer(page, baseURL);
 	await signIn(page);
-	await expect(page.getByText(SIGNED_IN)).toBeVisible();
+	await expectSignedIn(page);
 
 	await page.reload();
-	await expect(page.getByText(SIGNED_IN)).toBeVisible();
+	await expectSignedIn(page);
 	await page.goto('/login');
 	await expect(page).toHaveURL(/\/$/);
 
@@ -219,7 +223,7 @@ test('a slow sign-in shows that it is working and is sent once', async ({ page, 
 	await pending.click({ force: true });
 	await page.getByLabel('Password').press('Enter');
 
-	await expect(page.getByText(SIGNED_IN)).toBeVisible();
+	await expectSignedIn(page);
 	expect(signInRequests).toBe(1);
 });
 
@@ -241,13 +245,13 @@ test('a link works once, and a broken link explains itself', async ({ page, base
 	await signIn(page, 'Kopi-Tubruk-2027');
 	await expect(page.getByRole('alert')).toHaveText(LOGIN_FAILED);
 	await signIn(page);
-	await expect(page.getByText(SIGNED_IN)).toBeVisible();
+	await expectSignedIn(page);
 });
 
 test('a new link signs the lecturer out everywhere', async ({ page, baseURL }) => {
 	await createLecturer(page, baseURL);
 	await signIn(page);
-	await expect(page.getByText(SIGNED_IN)).toBeVisible();
+	await expectSignedIn(page);
 
 	await newLink(baseURL);
 	await page.reload();
