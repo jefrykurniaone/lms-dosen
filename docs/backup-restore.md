@@ -1,6 +1,6 @@
 # Backup and restore
 
-> **The restore has not been tried yet.** A backup has been made on the test environment, but no backup file has been loaded into a real D1 database. Do the [restore drill](#try-the-restore-once) on the test environment before you rely on this guide.
+> **The restore from a backup file was tried once, on 2026-12-29, on the test environment.** A real backup file was put in order and loaded into a new, empty D1 database. All 11 tables had the same number of rows as the source, with 19 indexes and no broken foreign key. It did **not** show that the rows of sections, courses, programs, terms and enrollments come back, because those tables were empty: of the 1109 rows, 1104 were sign-in sessions. Time Travel and pointing the app at a restored database have not been tried. Run the [drill](#try-the-restore-once) again when those tables hold data.
 
 ## What is backed up
 
@@ -40,6 +40,14 @@ npx cf d1 time-travel restore <database uuid> --timestamp <ISO 8601 UTC>
 ```
 
 The answer includes the bookmark of the moment before the restore. Keep it: restoring with `--bookmark <bookmark>` undoes the restore.
+
+As soon as the restore has finished, empty the table `sessions`. The restore brings back the sign-in sessions of that moment, so a session that was ended after it, by signing out or by a new setup link, would work again:
+
+```bash
+npx cf d1 query <database uuid> --sql "delete from sessions"
+```
+
+Everybody signs in again. Passwords are the ones of that moment: a password changed after it is the old one again. See also [setup links](#setup-links-after-a-restore).
 
 ## From a backup file
 
@@ -85,9 +93,17 @@ The file holds password hashes and sign-in sessions. Keep it in a private folder
    npx wrangler d1 execute lms-dosen-pulih --remote --file "$work/ordered.sql"
    ```
 
-6. [Compare the row counts](#compare-row-counts) with the damaged database. Differences are expected here. Check that each one is explained by the damage or by work done after the copy was made.
+6. [Compare the row counts](#compare-row-counts) with the damaged database. Differences are expected here. Check that each one is explained by the damage or by work done after the copy was made. Compare before the next step, which changes the counts.
 
-7. Point **both** Workers at the new database. Without the second deploy, the backup keeps copying the old one.
+7. Empty the table `sessions`. A copy brings back sign-in sessions, so a session that was ended after the copy, by signing out or by a new setup link, would work again:
+
+   ```bash
+   npx wrangler d1 execute lms-dosen-pulih --remote --command "delete from sessions"
+   ```
+
+   Everybody signs in again. Passwords stay as they were in the copy: a password changed after the copy is the old one again. See also [setup links](#setup-links-after-a-restore).
+
+8. Point **both** Workers at the new database. Without the second deploy, the backup keeps copying the old one.
 
    ```bash
    export CLOUDFLARE_ACCOUNT_ID=<account id>
@@ -103,9 +119,13 @@ The file holds password hashes and sign-in sessions. Keep it in a private folder
 
    Then set the GitHub Actions variable `D1_DATABASE_ID_PRODUKSI` to the new uuid. Otherwise the next deploy goes back to the old database.
 
-8. Sign in to the app and check the data. The server secret stays on the app Worker, so passwords keep working.
+9. Sign in to the app and check the data. The server secret stays on the app Worker, so the passwords of the copy work.
 
-9. Delete the folder with both files: `rm -r "$work"`.
+10. Delete the folder with both files: `rm -r "$work"`.
+
+## Setup links after a restore
+
+A restore, by either way, brings back setup links as they were. A link works for 60 minutes from the moment it was made, and that end time is restored with it. So a link that was still unused at the moment you restore to, and was replaced or used later, works again until its own 60 minutes are over. After that it stays unusable.
 
 ## Compare row counts
 
@@ -136,14 +156,22 @@ Do this on the test environment, after [setting up](#set-up-once-for-each-enviro
    node scripts/compare-row-counts.ts --remote --source "$D1_DATABASE_ID_UJI" --restored <uuid of the new database>
    ```
 
-4. Delete the drill database and the folder:
+4. Only after the comparison, practise step 7 on the drill database:
+
+   ```bash
+   npx wrangler d1 execute lms-dosen-uji-pulih --remote --command "delete from sessions"
+   ```
+
+5. Delete the drill database and the folder:
 
    ```bash
    npx cf d1 delete <uuid of the new database>
    rm -r "$work"
    ```
 
-5. Replace the warning at the top of this guide with the date of the drill and what it showed.
+   `cf d1 delete` asks you to confirm, and a deleted database is gone, so check the uuid first. In a shell that cannot answer the question, add `--force`.
+
+6. Write the date of the drill and what it showed in the note at the top of this guide.
 
 ## Did this week's backup fail?
 
@@ -242,21 +270,27 @@ npm run deploy:backup -- --mode uji
 
 ## What has been tried
 
-On the test environment:
+On the test environment, on 2026-12-29:
 
 - The free plan accepts the deploy of the backup Worker with its Cron Trigger.
 - A backup started by hand finished in 5 seconds with one attempt for each step, and stored a file of 315047 bytes.
 - The `workers.dev` address of the backup Worker answers 404.
 - That file does not load into a local D1 database as it is.
+- `scripts/order-backup.ts` put the file in order: 11 tables, 1109 rows, 19 indexes.
+- `wrangler d1 execute --remote --file` loaded the ordered file into a new, empty D1 database in APAC.
+- `scripts/compare-row-counts.ts --remote` found the same number of rows in all 11 tables. `pragma foreign_key_check` gave no rows, and both databases had 19 indexes and the same two migrations.
+- Emptying `sessions` in the restored database removed its 1104 sessions and changed nothing else.
+- `cf d1 delete` deleted the drill database.
 
-On a local D1 database, an export of the project's tables stops the same way, and loads with every row and index after `order-backup.ts`.
+On a local D1 database, an export of the project's tables, loaded as it is, stops with `no such table: main.users`, and loads with every row and index after `order-backup.ts`.
 
 ## Not yet proven
 
 Checked with tests in a local Workers runtime, dry runs, the help of `cf` and the Cloudflare documentation, but not against a real account:
 
-- The restore itself, by either way: loading a file with `wrangler d1 execute --remote`, pointing the app at the loaded database, and Time Travel.
-- `scripts/order-backup.ts` on a real backup file.
+- Time Travel, and emptying `sessions` after it.
+- Pointing the app at a restored database, and signing in to it.
+- Restoring the rows of sections, courses, programs, terms and enrollments.
 - A start by the Cron Trigger.
 - 10 ms of CPU time for the schedule, and that the free plan's limits (10 ms of CPU time for each step, 50 outgoing requests per invocation) still hold when the database is much larger.
 - That a second delivery of the same schedule is recognised outside the local runtime.
