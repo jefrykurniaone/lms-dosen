@@ -170,8 +170,8 @@ Ditulis 2026-12-30, saat run `lms-fondasi` ditutup. Bagian di atas adalah rencan
 | Mahasiswa login dari HP dan ganti password | Terbukti di browser berukuran HP. Login dosen juga dicoba di HP asli |
 | 404 untuk mahasiswa yang tidak terdaftar | Terbukti di test dan di browser |
 | p99 CPU login dan cek sesi maksimal 8 ms | Diterima pemilik, bukan lolos resmi. Lihat di bawah |
-| WCAG otomatis 0 pelanggaran | Terbukti di mode terang dan gelap |
-| Satu backup dipulihkan dengan jumlah baris sama | Terbukti di lingkungan uji |
+| WCAG otomatis 0 pelanggaran | Terbukti di mode terang dan gelap. Alur keyboard diuji untuk login, membuat Kelas, ganti password, reset, dan mengeluarkan mahasiswa; impor dan tambah manual belum |
+| Satu backup dipulihkan dengan jumlah baris sama | Terbukti sekali di lingkungan uji. Saat itu tabel Kelas dan Pendaftaran masih kosong, dan jadwal mingguannya belum pernah berjalan sendiri |
 | Tagihan Rp0 | Belum bisa dibuktikan sebelum produksi berjalan |
 
 **Yang berbeda dari rencana:**
@@ -182,12 +182,12 @@ Ditulis 2026-12-30, saat run `lms-fondasi` ditutup. Bagian di atas adalah rencan
 - **Penguncian akun** dipasang di luar Better Auth, dan hanya endpoint yang diizinkan yang terbuka.
 - **Backup** memakai Cron Trigger yang memulai Workflow, karena jadwal bawaan Workflow butuh paket berbayar. Setelah pemulihan, tabel sesi dikosongkan, jadi semua orang login ulang.
 - **Reset password** hanya berlaku untuk mahasiswa yang masih aktif di Kelas. Yang sudah dikeluarkan diaktifkan kembali dulu.
-- **Serah terima.** Akun kedua terbukti bisa mengurus hosting, dan tetap menjadi akun cadangan pemilik.
+- **Serah terima.** Menurut pemilik, akun kedua bisa mengurus hosting. Akun itu tetap menjadi akun cadangan pemilik.
 
 **Tambahan di luar rencana:** pengalihan ke HTTPS, menu burger di HP, toast error yang tetap tampil sampai ditutup, dan perlindungan saat password diganti bersamaan dengan login atau reset.
 
 **Diketahui dan diterima:**
 
-- Tautan aktivasi baru untuk dosen mengakhiri semua sesinya, tetapi password lama masih berlaku sampai tautan itu dibuka.
+- Tautan aktivasi baru untuk dosen mengakhiri semua sesinya, tetapi password lama masih berlaku sampai password baru disimpan lewat tautan itu.
 - Mahasiswa boleh memakai lagi password lamanya setelah reset.
 - Tampilan belum dicoba di Safari iPhone.
