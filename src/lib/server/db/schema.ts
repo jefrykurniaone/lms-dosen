@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+	check,
+	index,
+	integer,
+	primaryKey,
+	sqliteTable,
+	text,
+	uniqueIndex
+} from 'drizzle-orm/sqlite-core';
 
 export const USER_ROLES = ['lecturer', 'student'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
@@ -198,4 +206,20 @@ export const enrollments = sqliteTable(
 		index('enrollments_student_id_idx').on(table.studentId),
 		check('enrollments_status_check', sql`${table.status} in ('active', 'removed')`)
 	]
+);
+
+export const studentImportBatches = sqliteTable(
+	'student_import_batches',
+	{
+		sectionId: text('section_id')
+			.notNull()
+			.references(() => sections.id, CASCADE),
+		importId: text('import_id').notNull(),
+		batchNumber: integer('batch_number').notNull(),
+		claimId: text('claim_id').notNull(),
+		requestHash: text('request_hash').notNull(),
+		outcomes: text('outcomes').notNull(),
+		createdAt: integer('created_at', TIMESTAMP).notNull()
+	},
+	(table) => [primaryKey({ columns: [table.sectionId, table.importId, table.batchNumber] })]
 );
