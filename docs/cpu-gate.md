@@ -90,4 +90,17 @@ On `FAIL` the run stops. The owner gets the figures and a proposal for making th
 
 ## Results
 
-No valid measurement has been recorded yet.
+### 2026-12-29, test environment: accepted by the owner
+
+The script answered `NO VERDICT`. All 1,000 requests got the expected answer, but the analytics recorded only 494 of the 500 of each operation, and the rule allows 5 lost rows.
+
+| Operation     | Recorded | p50 of the recorded | p99 of the recorded | Recorded above 8 ms | Slowest recorded |
+| ------------- | -------- | ------------------- | ------------------- | ------------------- | ---------------- |
+| Sign-in       | 494      | 3.04 ms             | 6.76 ms             | 1                   | 10.42 ms         |
+| Session check | 494      | 2.41 ms             | 6.57 ms             | 2                   | 19.23 ms         |
+
+The windows were 08:35 to 09:01 and 09:05 to 09:31 UTC. No recorded invocation exceeded the CPU limit.
+
+After seeing these figures, the owner accepted the p99 of the recorded requests as passing the gate. The CPU time of the 12 unrecorded requests is unknown. The limit stayed at 8 ms, and the rule in the script did not change.
+
+The lost rows were scattered over both windows and did not appear in a later query. At about 1.2% lost, the rule cannot give a verdict for any number of requests, because a p99 leaves room for 1%. Settle that before measuring again.
