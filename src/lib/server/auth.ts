@@ -121,6 +121,8 @@ function createAuth(secret: string) {
 
 let current: { secret: string; auth: ReturnType<typeof createAuth> } | undefined;
 
+const sessionLookups = new WeakMap<Headers, Promise<SessionLookup>>();
+
 export function getAuth() {
 	const secret = serverSecret();
 	if (current?.secret !== secret) current = { secret, auth: createAuth(secret) };
@@ -172,6 +174,12 @@ export async function signIn(
 			message: 'Username or password is incorrect, or the account is locked'
 		});
 	}
+	return openSession(user);
+}
+
+export async function openSession(
+	user: VerifiedUser
+): Promise<{ user: SessionUser; cookies: string[] }> {
 	const { headers } = await getAuth().api.createVerifiedSession({
 		body: user,
 		returnHeaders: true
@@ -179,12 +187,22 @@ export async function signIn(
 	return { user: toSessionUser(user), cookies: headers.getSetCookie() };
 }
 
-export async function lookUpSession(requestHeaders: Headers): Promise<SessionLookup> {
+async function readSessionCookie(requestHeaders: Headers): Promise<SessionLookup> {
+	if (!requestHeaders.has('cookie')) return { user: null, cookies: [] };
 	const { headers, response } = await getAuth().api.getSession({
 		headers: cookieOnly(requestHeaders),
 		returnHeaders: true
 	});
 	return { user: response ? toSessionUser(response.user) : null, cookies: headers.getSetCookie() };
+}
+
+export function lookUpSession(requestHeaders: Headers): Promise<SessionLookup> {
+	let lookup = sessionLookups.get(requestHeaders);
+	if (!lookup) {
+		lookup = readSessionCookie(requestHeaders);
+		sessionLookups.set(requestHeaders, lookup);
+	}
+	return lookup;
 }
 
 export async function requireSession(requestHeaders: Headers): Promise<SessionUser> {

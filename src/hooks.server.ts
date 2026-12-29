@@ -8,10 +8,15 @@ import {
 	type ApiError
 } from '#lib/server/api-error.ts';
 import { serverSecret } from '#lib/server/auth.ts';
+import { assertPasswordChanged } from '#lib/server/password-gate.ts';
 
 const API_PATH = /^\/api(\/|$)/;
 const METHOD_NOT_ALLOWED = 405;
 const FIRST_SERVER_ERROR = 500;
+
+function isApiRequest({ route, url }: RequestEvent): boolean {
+	return API_PATH.test(route?.id ?? url.pathname);
+}
 
 function reportError(event: RequestEvent, error: unknown): ApiError {
 	const apiError = toApiError(error);
@@ -34,10 +39,11 @@ function failureOf(event: RequestEvent, response: Response): ApiError | undefine
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-	if (!API_PATH.test(event.url.pathname)) return resolve(event);
+	if (!isApiRequest(event)) return resolve(event);
 
 	try {
 		serverSecret();
+		await assertPasswordChanged(event);
 		const response = await resolve(event);
 		const failure = failureOf(event, response);
 		return failure ? apiErrorResponse(failure, response.headers) : response;

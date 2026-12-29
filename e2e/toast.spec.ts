@@ -9,7 +9,8 @@ const SETUP_LINK = `/setup#token=${'a'.repeat(64)}&username=dosen.contoh`;
 const PASSWORD = 'Kopi-Tubruk-2026';
 const SESSION_UNAVAILABLE = 'Server tidak bisa dihubungi. Muat ulang halaman ini.';
 const SIGN_OUT_FAILED = 'Gagal keluar. Coba lagi.';
-const SIGNED_IN_AS = 'Anda masuk sebagai Dosen Contoh.';
+const SECTIONS_API = '**/api/sections';
+const NO_SECTIONS = 'Belum ada Kelas.';
 const LONGER_THAN_DEFAULT_MS = 10_000;
 const MINIMUM_TARGET_PX = 24;
 const SUBPIXEL_ERROR_PX = 0.01;
@@ -23,11 +24,12 @@ function toastWith(page: Page, text: string) {
 
 async function showHomeWithFailingSignOut(page: Page) {
 	await page.route(SESSION_API, (route) =>
-		route.fulfill({ json: { user: { name: 'Dosen Contoh' } } })
+		route.fulfill({ json: { user: { name: 'Dosen Contoh', role: 'student' } } })
 	);
+	await page.route(SECTIONS_API, (route) => route.fulfill({ json: { sections: [] } }));
 	await page.route(SIGN_OUT_API, (route) => route.abort());
 	await page.goto('/');
-	await expect(page.getByText(SIGNED_IN_AS)).toBeVisible();
+	await expect(page.getByText(NO_SECTIONS)).toBeVisible();
 }
 
 async function pressSignOut(page: Page) {

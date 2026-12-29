@@ -6,6 +6,7 @@
 	import { apiRequest } from '#lib/api-client.ts';
 	import { failureCode, getSessionState } from '#lib/auth-client.ts';
 	import LecturerShell from '#lib/components/LecturerShell.svelte';
+	import StudentShell from '#lib/components/StudentShell.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { SectionView } from '#lib/server/access.ts';
@@ -140,9 +141,8 @@
 		{@render body()}
 	</LecturerShell>
 {:else if session.user}
-	<div class="mx-auto w-full max-w-2xl py-10">
-		<h1 class="px-4 text-2xl font-semibold tracking-tight wrap-anywhere">{heading}</h1>
+	<StudentShell {heading}>
 		{@render body()}
-		<div class="px-4 py-6">{@render facts()}</div>
-	</div>
+		<div class="px-4">{@render facts()}</div>
+	</StudentShell>
 {/if}

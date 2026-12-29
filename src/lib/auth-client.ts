@@ -30,6 +30,22 @@ export async function signIn(username: string, password: string): Promise<Sessio
 	return user;
 }
 
+export async function changePassword(
+	username: string,
+	currentPassword: string,
+	password: string
+): Promise<SessionUser> {
+	const [currentPasswordKey, passwordKey] = await Promise.all([
+		derivePasswordKey(currentPassword, username),
+		derivePasswordKey(password, username)
+	]);
+	const { user } = await apiRequest<{ user: SessionUser }>('/api/password-changes', {
+		method: 'POST',
+		body: { currentPasswordKey, passwordKey }
+	});
+	return user;
+}
+
 export function signOut(): Promise<void> {
 	return apiRequest('/api/auth/sign-out', { method: 'POST', body: {} });
 }
