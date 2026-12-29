@@ -1,6 +1,11 @@
-import { introspectWorkflowInstance, reset } from 'cloudflare:test';
+import {
+	createExecutionContext,
+	createScheduledController,
+	introspectWorkflowInstance,
+	reset
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import config from '../cloudflare.config.ts';
 import * as worker from './index.ts';
 import { copyKey } from './retention.ts';
@@ -13,30 +18,26 @@ const DUMP = 'CREATE TABLE users (id TEXT);';
 const STORE_STEP = 'store the export';
 const DELETE_STEP = 'delete old copies';
 const PAST_THE_NEXT_SECOND_MS = 1100;
+const CRON = '0 19 * * SAT';
+const SCHEDULED_AT = new Date('2027-01-02T19:00:00Z');
+const SCHEDULED_ID = 'scheduled-2027-01-02T19-00-00-000Z';
+const SCHEDULED_KEY = 'd1-2027-01-02T19-00-00Z.sql';
 const { BACKUP } = env as Env & { BACKUP: Workflow };
 
 type Answers = { poll?: (() => Response)[]; download?: () => Response };
 
-const ready = () =>
-	Response.json({
-		success: true,
-		result: {
-			success: true,
-			status: 'complete',
-			at_bookmark: BOOKMARK,
-			result: { filename: 'export.sql', signed_url: SIGNED_URL }
-		}
-	});
-const active = () =>
-	Response.json(
-		{ success: true, result: { success: true, status: 'active', at_bookmark: BOOKMARK } },
-		{ status: 202 }
-	);
-const failed = () =>
-	Response.json({
-		success: true,
-		result: { success: false, status: 'error', error: 'export broke', at_bookmark: BOOKMARK }
-	});
+const exportState =
+	(state: Record<string, unknown>, status = 200) =>
+	() => {
+		const result = { success: true, at_bookmark: BOOKMARK, ...state };
+		return Response.json({ success: true, result }, { status });
+	};
+const ready = exportState({
+	status: 'complete',
+	result: { filename: 'export.sql', signed_url: SIGNED_URL }
+});
+const active = exportState({ status: 'active' }, 202);
+const failed = exportState({ success: false, status: 'error', error: 'export broke' });
 const refused = () =>
 	Response.json({ success: false, errors: [{ code: 10000 }], result: null }, { status: 403 });
 const dumpOf =
@@ -57,13 +58,16 @@ function apiAnswer(init: RequestInit, polls: (() => Response)[]): Response {
 	return body.current_bookmark === BOOKMARK ? next!() : refused();
 }
 
-function fakeCloudflare({ poll = [ready], download = dumpOf(DUMP) }: Answers = {}): void {
+function fakeCloudflare({ poll = [ready], download = dumpOf(DUMP) }: Answers = {}) {
 	const polls = [...poll];
+	const seen = { exportsStarted: 0 };
 	vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-		if (input === EXPORT_URL) return Promise.resolve(apiAnswer(init!, polls));
 		if (input === SIGNED_URL) return Promise.resolve().then(download);
-		return Promise.reject(new Error('unexpected address'));
+		if (input !== EXPORT_URL) return Promise.reject(new Error('unexpected address'));
+		if (!(init!.body as string).includes('current_bookmark')) seen.exportsStarted += 1;
+		return Promise.resolve(apiAnswer(init!, polls));
 	});
+	return seen;
 }
 
 const oldKey = (day: number) => copyKey(new Date(Date.UTC(2020, 0, day, 19)));
@@ -77,15 +81,26 @@ async function storedKeys(): Promise<string[]> {
 	return (await env.BACKUPS.list()).objects.map(({ key }) => key);
 }
 
-async function runBackup() {
-	const id = crypto.randomUUID();
+async function watchBackup(id: string) {
 	const instance = await introspectWorkflowInstance(BACKUP, id);
+	onTestFinished(() => instance.dispose());
 	await instance.modify(async (modifier) => {
 		await modifier.disableRetryDelays();
 	});
+	return instance;
+}
+
+async function runBackup() {
+	const id = crypto.randomUUID();
+	const instance = await watchBackup(id);
 	await BACKUP.create({ id });
 	return instance;
 }
+
+const fireSchedule = (context = createExecutionContext()) => {
+	const event = createScheduledController({ scheduledTime: SCHEDULED_AT, cron: CRON });
+	return worker.default.scheduled(event, env, context);
+};
 
 async function finishedBackup() {
 	const instance = await runBackup();
@@ -186,6 +201,50 @@ describe('the weekly backup', () => {
 	});
 });
 
+describe('the weekly schedule', () => {
+	it('starts one backup, named and dated after the scheduled time', async () => {
+		await storeOldCopies(8);
+		const seen = fakeCloudflare();
+		const instance = await watchBackup(SCHEDULED_ID);
+
+		await fireSchedule();
+		await instance.waitForStatus('complete');
+
+		expect(await instance.getOutput()).toMatchObject({ key: SCHEDULED_KEY });
+		expect(await storedKeys()).toEqual([...oldKeys(8).slice(1), SCHEDULED_KEY]);
+		expect(seen.exportsStarted).toBe(1);
+	});
+
+	it('takes no second backup when the same event is delivered twice', async () => {
+		const seen = fakeCloudflare();
+		const instance = await watchBackup(SCHEDULED_ID);
+		await fireSchedule();
+		await instance.waitForStatus('complete');
+
+		await expect(fireSchedule()).resolves.toBeUndefined();
+
+		expect(seen.exportsStarted).toBe(1);
+		expect(await storedKeys()).toEqual([SCHEDULED_KEY]);
+	});
+
+	it('fails when the backup cannot be created for another reason', async () => {
+		const create = () => Promise.reject(new Error('(instance.rate_limited)'));
+		const context = { exports: { BackupWorkflow: { create } } } as unknown as ExecutionContext;
+
+		await expect(fireSchedule(context)).rejects.toThrow('(instance.rate_limited)');
+	});
+
+	it('names a run started by hand after its own time', async () => {
+		fakeCloudflare();
+
+		const before = copyKey(new Date());
+		const { key } = await finishedBackup();
+		const after = copyKey(new Date());
+
+		expect(key >= before && key <= after).toBe(true);
+	});
+});
+
 describe('the backup Worker', () => {
 	const settingsFor = (mode: string) => config({ mode, isPreview: false }).worker;
 
@@ -199,8 +258,9 @@ describe('the backup Worker', () => {
 		vi.unstubAllEnvs();
 	});
 
-	it('handles no request, since it exports only the Workflow', () => {
-		expect(Object.keys(worker)).toEqual(['BackupWorkflow']);
+	it('handles the schedule and no request', () => {
+		expect(Object.keys(worker).sort()).toEqual(['BackupWorkflow', 'default']);
+		expect(Object.keys(worker.default)).toEqual(['scheduled']);
 	});
 
 	it.each([
@@ -210,9 +270,9 @@ describe('the backup Worker', () => {
 		const settings = settingsFor(mode);
 
 		expect(settings).toMatchObject({ name, workersDev: false, previewUrls: false });
-		expect(settings).not.toHaveProperty('triggers');
+		expect(settings.triggers).toEqual([{ type: 'scheduled', schedule: CRON }]);
 		expect(settings).not.toHaveProperty('domains');
-		expect(settings.exports.BackupWorkflow).toMatchObject({ name, schedules: ['0 19 * * 6'] });
+		expect(settings.exports.BackupWorkflow).toEqual({ type: 'workflow', name });
 		expect(settings.env.BACKUPS).toMatchObject({ name });
 		expect(settings.env.DATABASE_ID).toMatchObject({ value: databaseId });
 		expect(settings.env.ACCOUNT_ID).toMatchObject({ value: 'a'.repeat(32) });
