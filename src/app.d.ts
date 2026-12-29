@@ -5,6 +5,10 @@ declare global {
 		interface Locals {
 			apiError?: ApiError;
 		}
+
+		interface PageState {
+			username?: string;
+		}
 	}
 
 	namespace Cloudflare {
