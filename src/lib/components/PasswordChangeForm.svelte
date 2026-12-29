@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { changePassword, failureCode, type SessionUser } from '#lib/auth-client.ts';
+	import { ApiRequestError } from '#lib/api-client.ts';
+	import { changePassword, type SessionUser } from '#lib/auth-client.ts';
 	import NewPasswordForm from '#lib/components/NewPasswordForm.svelte';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
@@ -37,7 +38,7 @@
 		try {
 			await onchanged(await changePassword(username, currentPassword, password));
 		} catch (error) {
-			if (failureCode(error) === INCORRECT) retypeCurrentPassword();
+			if (error instanceof ApiRequestError && error.code === INCORRECT) retypeCurrentPassword();
 			throw error;
 		}
 	}
