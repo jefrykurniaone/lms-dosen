@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { createAuthEndpoint } from 'better-auth/api';
-import { setSessionCookie } from 'better-auth/cookies';
+import { deleteSessionCookie, setSessionCookie } from 'better-auth/cookies';
 import { betterAuth } from 'better-auth/minimal';
 import { username as usernamePlugin } from 'better-auth/plugins/username';
 import { eq } from 'drizzle-orm';
@@ -69,6 +69,16 @@ const verifiedSessions = {
 				await setSessionCookie(ctx, { session, user });
 				return ctx.json({ userId: user.id });
 			}
+		),
+		endVerifiedSession: createAuthEndpoint(
+			{ method: 'POST', requireHeaders: true, metadata: { SERVER_ONLY: true } },
+			async (ctx) => {
+				const { authCookies, secret } = ctx.context;
+				const token = await ctx.getSignedCookie(authCookies.sessionToken.name, secret);
+				if (token) await getDb().delete(sessions).where(eq(sessions.token, token));
+				deleteSessionCookie(ctx);
+				return ctx.json(null);
+			}
 		)
 	}
 };
@@ -97,7 +107,7 @@ function createAuth(secret: string) {
 		session: { expiresIn: SESSION_TTL_SECONDS, disableSessionRefresh: true },
 		rateLimit: { enabled: false },
 		telemetry: { enabled: false },
-		logger: { level: 'error' },
+		logger: { disabled: true },
 		advanced: { useSecureCookies: true, ipAddress: { disableIpTracking: true } },
 		plugins: [
 			usernamePlugin({
@@ -186,7 +196,7 @@ export async function requireSession(requestHeaders: Headers): Promise<SessionUs
 }
 
 export async function signOut(requestHeaders: Headers): Promise<string[]> {
-	const { headers } = await getAuth().api.signOut({
+	const { headers } = await getAuth().api.endVerifiedSession({
 		headers: cookieOnly(requestHeaders),
 		returnHeaders: true
 	});
