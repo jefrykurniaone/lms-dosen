@@ -1,0 +1,22 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"app_name": "LMS",
+	"locale_name": "Bahasa Indonesia",
+	"skip_to_content": "Langsung ke isi",
+	"theme_use_dark": "Pakai mode gelap",
+	"theme_use_light": "Pakai mode terang",
+	"home_title": "Beranda | LMS",
+	"home_heading": "Selamat datang di LMS",
+	"home_description": "Tempat materi, tugas, dan nilai untuk setiap kelas. Halaman masuk sedang disiapkan.",
+	"error_title": "{heading} | LMS",
+	"error_not_found_heading": "Halaman tidak ditemukan",
+	"error_not_found_description": "Alamat ini salah atau halamannya sudah dipindahkan.",
+	"error_unexpected_heading": "Terjadi kesalahan",
+	"error_unexpected_description": "Halaman ini gagal dibuka. Muat ulang atau coba lagi beberapa saat lagi.",
+	"error_back_home": "Kembali ke beranda",
+	"ui_close": "Tutup",
+	"ui_notifications": "Pemberitahuan",
+	"ui_sidebar_title": "Navigasi",
+	"ui_sidebar_description": "Daftar menu di layar kecil",
+	"ui_sidebar_toggle": "Buka atau tutup navigasi"
+}
