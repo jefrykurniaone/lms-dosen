@@ -10,12 +10,22 @@
 </script>
 
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { RowProblem } from '#lib/student-import/classify-rows.ts';
 
-	type Props = { caption: string; rows: StudentRow[]; isPreview?: boolean };
+	type Props = {
+		caption: string;
+		rows: StudentRow[];
+		isPreview?: boolean;
+		actions?: Snippet<[StudentRow['key'], string]>;
+	};
 
-	let { caption, rows, isPreview = false }: Readonly<Props> = $props();
+	let { caption, rows, isPreview = false, actions }: Readonly<Props> = $props();
+
+	const id = $props.id();
+	const isDense = $derived(isPreview || actions !== undefined);
+	const numberWidth = $derived(actions ? 'min-w-32 max-[390px]:min-w-26' : 'min-w-21');
 
 	const HEADING = 'py-2 pr-3 font-medium first:pl-4';
 	const CELL = 'py-2 pr-3 align-top wrap-anywhere first:pl-4';
@@ -52,7 +62,8 @@
 		...(isPreview ? [m.import_row()] : []),
 		m.student_number(),
 		m.student_name(),
-		...(isPreview ? [m.import_status()] : [])
+		...(isPreview ? [m.import_status()] : []),
+		...(actions ? [m.student_actions()] : [])
 	]);
 </script>
 
@@ -76,25 +87,46 @@
 		{/each}
 	</ul>
 {/if}
-<table class={['w-full border-t text-left text-sm', isPreview && 'max-[390px]:text-xs']}>
+<table class={['w-full border-t text-left text-sm', isDense && 'max-[390px]:text-xs']}>
 	<caption class="sr-only">{caption}</caption>
 	<thead>
 		<tr class="border-b text-muted-foreground">
 			{#each headings as heading (heading)}
-				<th scope="col" class={[HEADING, isPreview && COMPACT]}>{heading}</th>
+				<th scope="col" class={[HEADING, isDense && COMPACT]}>{heading}</th>
 			{/each}
 		</tr>
 	</thead>
 	<tbody>
 		{#each rows as { key, studentNumber, name, preview } (key)}
+			{const nameId = $derived(`${id}-${key}`)}
 			<tr class="border-b">
 				{#if preview}<td class={[CELL, COMPACT]}>{preview.rowNumber}</td>{/if}
-				<td class={[CELL, 'min-w-21 tabular-nums', preview && [COMPACT, 'max-[390px]:min-w-16']]}>
+				<td
+					class={[
+						CELL,
+						numberWidth,
+						'tabular-nums',
+						isDense && COMPACT,
+						preview && 'max-[390px]:min-w-16'
+					]}
+				>
 					{studentNumber}
 				</td>
-				<td class={[CELL, 'min-w-24', preview && [COMPACT, 'max-[390px]:min-w-17']]}>{name}</td>
+				<td
+					id={nameId}
+					class={[CELL, 'min-w-24', isDense && COMPACT, preview && 'max-[390px]:min-w-17']}
+				>
+					{name}
+				</td>
 				{#if preview}
 					<td class={[CELL, COMPACT, 'max-[390px]:min-w-19']}>{@render status(preview)}</td>
+				{/if}
+				{#if actions}
+					<td class="py-2 pr-3 align-top max-[390px]:pr-2">
+						<div class="flex flex-col items-start gap-1 sm:flex-row">
+							{@render actions(key, nameId)}
+						</div>
+					</td>
 				{/if}
 			</tr>
 		{/each}
