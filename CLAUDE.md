@@ -8,14 +8,16 @@ This repository is public. Never write a client name, campus, city, real student
 
 ## Commands
 
-| Command            | Does                                                                                                                 |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`      | Local app with a local D1                                                                                            |
-| `npm run check`    | Generates types, then type-checks                                                                                    |
-| `npm run lint`     | Prettier and ESLint, 0 warnings. `npm run format` fixes formatting                                                   |
-| `npm test`         | Builds the Worker in mode `test`, runs Vitest in the Workers runtime. Fails under 80% line coverage of `src/**/*.ts` |
-| `npm run build`    | Production build into `.cloudflare/output`                                                                           |
-| `npm run test:e2e` | Playwright at 390 px and 1920 px against `npm run preview:e2e`. Set `E2E_PORT` when 4173 is taken                    |
+| Command                 | Does                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`           | Local app with a local D1                                                                                                                                |
+| `npm run check`         | Generates types, then type-checks                                                                                                                        |
+| `npm run lint`          | Prettier and ESLint, 0 warnings. `npm run format` fixes formatting                                                                                       |
+| `npm test`              | Builds the Worker in mode `test`, runs Vitest in the Workers runtime. Fails under 80% line coverage of `src/**/*.ts`, or of `workers/backup/src/**/*.ts` |
+| `npm run build`         | Production build into `.cloudflare/output`                                                                                                               |
+| `npm run build:backup`  | Builds the backup Worker in `workers/backup`. No secret needed in the default mode                                                                       |
+| `npm run deploy:backup` | Deploys that build to the real Cloudflare account. Needs `-- --mode uji` or `produksi`                                                                   |
+| `npm run test:e2e`      | Playwright at 390 px and 1920 px against `npm run preview:e2e`. Set `E2E_PORT` when 4173 is taken                                                        |
 
 Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests the previous build.
 
@@ -51,6 +53,9 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 ## Sign-in and secrets
 
 - `requireSession(request.headers)` from `#lib/server/auth.ts` returns the signed-in user or throws 401 `unauthenticated`. It checks neither `role` nor `mustChangePassword`.
+- `requireLecturer(headers)` from `#lib/server/access.ts` returns the signed-in lecturer, or throws 401 or 403 `forbidden`.
+- `openSection(headers, sectionId)` from `access.ts` returns `{ user, section }` for its lecturer or an actively enrolled student, else throws 404 `section_not_found`.
+- `manageSection(headers, sectionId)` is `openSection` for a change: a student who may open the Kelas gets 403.
 - Never read `accounts.password` or mount `auth.handler`, because a password may only be checked after `login-attempts.ts` has recorded the attempt. Check one with `checkPassword` and hash a new one with `storedPasswordHash`, both from `auth.ts`.
 - `SERVER_SECRET` needs at least 32 characters, or every API address answers 500 `server_misconfigured`. Server code reads it through `serverSecret()` from `auth.ts`.
 - A local server takes it from `.dev.vars` (copy `.dev.vars.example`, never commit it). `npm run dev` reads that file once, at start, through Node's env file: restart after a change. A value already set in the shell wins.
@@ -60,7 +65,8 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 
 - `getDb()` in `src/lib/server/db/client.ts` returns Drizzle on the `DB` binding. Bindings are declared in `cloudflare.config.ts` and typed by `npm run sync`; read them from `cloudflare:workers`.
 - Migrations live in `drizzle/`. After changing `src/lib/server/db/schema.ts`, make one with `npx drizzle-kit generate --name <name>`. Vitest applies them when the folder exists. A local server needs `cf d1 migrations apply <local id from cloudflare.config.ts> --dir drizzle --local`, with `--persist-to .cloudflare/state-e2e` inside the `preview:e2e` script for browser tests.
-- Never run `cf d1` without `--local`, or `cf deploy`, unless the owner asked for it: both reach the real Cloudflare account.
+- Never run `cf d1` without `--local`, `cf deploy` or `npm run deploy:backup`, unless the owner asked for it: all reach the real Cloudflare account.
+- `violationOf(error)` from `#lib/server/catalog.ts` answers `unique`, `foreign_key` or `null` for a failed Drizzle query.
 
 ## Tests
 
@@ -68,6 +74,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - Call an endpoint with `exports.default!.fetch('https://lms.example/api/...')` and read D1 through `env.DB`, both from `cloudflare:workers`.
 - `test/setup.ts` empties every binding and reapplies the migrations before each test.
 - `test/setup.ts` also exports `send`, `signIn`, `issueLink`, `createLecturer`, `count`, `everyStoredValue` and sample values such as `ORIGIN` and `SAMPLE_KEY`. A new table goes into its `TABLES`, which `everyStoredValue` reads.
+- For signed-in accounts and Kelas data, `test/setup.ts` has `createAccount`, `createRecord`, `createSampleSection` and `enroll`.
 - Browser tests live in `e2e/*.spec.ts`. They share one D1 in `.cloudflare/state-e2e`, which is recreated on every run.
 - Call `expectAccessible(page)` from `e2e/axe.ts` for every screen and open dialog. It checks WCAG 2.2 AA in light and dark mode.
 
@@ -76,6 +83,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - Every user-facing string, `aria-label` included, is a message in both `messages/id.json` and `messages/en.json`, used as `m.key()` from `#lib/paraglide/messages.js`. Indonesian is the default.
 - Light mode is the default and ignores the system preference. Dark mode is the `dark` class on `<html>`, managed by `#lib/theme.svelte.ts`.
 - `+layout.svelte` owns the header, the `<main>` element and the toaster. A page adds one `h1`, a `<title>` and its own width. Show a toast with `toast` from `svelte-sonner`.
+- Every `toast.error` passes `{ duration: Number.POSITIVE_INFINITY }`, so it stays until closed; a message that can repeat also passes a fixed `id`.
 - Colours are the tokens in `src/app.css`:
 
   | Token                            | Use                                         |

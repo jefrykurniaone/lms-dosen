@@ -2,12 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './axe.ts';
 
 const SESSION_API = '**/api/auth/get-session';
-const SIGN_OUT_API = '**/api/auth/sign-out';
+const SIGN_OUT_PATH = '/api/auth/sign-out';
+const SIGN_OUT_API = `**${SIGN_OUT_PATH}`;
 const REDEMPTION_API = '**/api/setup-link-redemptions';
 const SETUP_LINK = `/setup#token=${'a'.repeat(64)}&username=dosen.contoh`;
 const PASSWORD = 'Kopi-Tubruk-2026';
 const SESSION_UNAVAILABLE = 'Server tidak bisa dihubungi. Muat ulang halaman ini.';
 const SIGN_OUT_FAILED = 'Gagal keluar. Coba lagi.';
+const SIGNED_IN_AS = 'Anda masuk sebagai Dosen Contoh.';
 const LONGER_THAN_DEFAULT_MS = 10_000;
 const MINIMUM_TARGET_PX = 24;
 const SUBPIXEL_ERROR_PX = 0.01;
@@ -17,6 +19,35 @@ const DARK = { destructive: 'rgb(227, 170, 163)', card: 'rgb(38, 39, 41)' };
 
 function toastWith(page: Page, text: string) {
 	return page.locator('[data-sonner-toast]').filter({ hasText: text });
+}
+
+async function showHomeWithFailingSignOut(page: Page) {
+	await page.route(SESSION_API, (route) =>
+		route.fulfill({ json: { user: { name: 'Dosen Contoh' } } })
+	);
+	await page.route(SIGN_OUT_API, (route) => route.abort());
+	await page.goto('/');
+	await expect(page.getByText(SIGNED_IN_AS)).toBeVisible();
+}
+
+async function pressSignOut(page: Page) {
+	const button = page.getByRole('button', { name: 'Keluar' });
+	await expect(button).toHaveAttribute('aria-disabled', 'false');
+	await button.focus();
+	await expect(button).toBeFocused();
+	await page.keyboard.press('Enter');
+}
+
+async function failSignOut(page: Page) {
+	const failure = page.waitForEvent('requestfailed', (request) =>
+		request.url().endsWith(SIGN_OUT_PATH)
+	);
+	await pressSignOut(page);
+	await failure;
+	await expect(page.getByRole('button', { name: 'Keluar' })).toHaveAttribute(
+		'aria-disabled',
+		'false'
+	);
 }
 
 async function showSessionError(page: Page) {
@@ -70,18 +101,30 @@ test('keeps the error toast on screen until it is closed', async ({ page }) => {
 
 test('keeps the failed sign-out toast on screen too', async ({ page }) => {
 	await page.clock.install();
-	await page.route(SESSION_API, (route) =>
-		route.fulfill({ json: { user: { name: 'Dosen Contoh' } } })
-	);
-	await page.route(SIGN_OUT_API, (route) => route.abort());
-	await page.goto('/');
-	await page.getByRole('button', { name: 'Keluar' }).press('Enter');
+	await showHomeWithFailingSignOut(page);
+	await pressSignOut(page);
 	const toast = toastWith(page, SIGN_OUT_FAILED);
 	await expect(toast).toBeVisible();
 
 	await page.clock.runFor(LONGER_THAN_DEFAULT_MS);
 
 	await expect(toast).toBeVisible();
+});
+
+test('shows one toast for repeated sign-out failures until one succeeds', async ({ page }) => {
+	await showHomeWithFailingSignOut(page);
+	const toast = toastWith(page, SIGN_OUT_FAILED);
+	await failSignOut(page);
+	await expect(toast).toBeVisible();
+	await failSignOut(page);
+	await expect(toast).toHaveCount(1);
+
+	await page.unroute(SIGN_OUT_API);
+	await page.route(SIGN_OUT_API, (route) => route.fulfill({ json: {} }));
+	await pressSignOut(page);
+
+	await expect(page).toHaveURL(/\/login$/);
+	await expect(toast).toHaveCount(0);
 });
 
 test('lets a success toast disappear by itself', async ({ page }) => {
