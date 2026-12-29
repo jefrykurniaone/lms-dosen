@@ -1,0 +1,102 @@
+import { and, asc, desc, eq, exists, sql, type SQL } from 'drizzle-orm';
+import { ApiError, apiErrorForStatus } from '#lib/server/api-error.ts';
+import { requireSession, type SessionUser } from '#lib/server/auth.ts';
+import { getDb } from '#lib/server/db/client.ts';
+import {
+	courses,
+	enrollments,
+	programs,
+	sections,
+	terms,
+	type TermParity,
+	type UserRole
+} from '#lib/server/db/schema.ts';
+
+export type SectionView = {
+	id: string;
+	name: string;
+	course: { id: string; name: string };
+	program: { id: string; name: string };
+	term: { id: string; startYear: number; parity: TermParity };
+};
+
+export type SectionAccess = { user: SessionUser; section: SectionView };
+
+const FORBIDDEN = 403;
+
+const SECTION_VIEW = {
+	id: sections.id,
+	name: sections.name,
+	course: { id: courses.id, name: courses.name },
+	program: { id: programs.id, name: programs.name },
+	term: { id: terms.id, startYear: terms.startYear, parity: terms.parity }
+};
+
+const MAY_OPEN: Record<UserRole, (userId: string) => SQL> = {
+	lecturer: (userId) => eq(sections.lecturerId, userId),
+	student: (userId) => {
+		const isActivelyEnrolled = and(
+			eq(enrollments.sectionId, sections.id),
+			eq(enrollments.studentId, userId),
+			eq(enrollments.status, 'active')
+		);
+		return exists(
+			getDb()
+				.select({ found: sql`1` })
+				.from(enrollments)
+				.where(isActivelyEnrolled)
+		);
+	}
+};
+
+export function sectionNotFound(): ApiError {
+	return new ApiError({
+		status: 404,
+		code: 'section_not_found',
+		message: 'Section does not exist or is not open to this account'
+	});
+}
+
+function sectionsOpenTo(user: SessionUser, condition?: SQL) {
+	return getDb()
+		.select(SECTION_VIEW)
+		.from(sections)
+		.innerJoin(courses, eq(courses.id, sections.courseId))
+		.innerJoin(programs, eq(programs.id, sections.programId))
+		.innerJoin(terms, eq(terms.id, sections.termId))
+		.where(and(MAY_OPEN[user.role](user.id), condition))
+		.orderBy(
+			desc(terms.startYear),
+			asc(terms.parity),
+			asc(courses.nameKey),
+			asc(programs.nameKey),
+			asc(sections.nameKey)
+		);
+}
+
+function assertLecturer(user: SessionUser): void {
+	if (user.role !== 'lecturer') throw apiErrorForStatus(FORBIDDEN);
+}
+
+export async function requireLecturer(headers: Headers): Promise<SessionUser> {
+	const user = await requireSession(headers);
+	assertLecturer(user);
+	return user;
+}
+
+export async function listOpenSections(headers: Headers): Promise<SectionView[]> {
+	return sectionsOpenTo(await requireSession(headers));
+}
+
+export async function openSection(headers: Headers, sectionId: string): Promise<SectionAccess> {
+	const user = await requireSession(headers);
+	const [section] = await sectionsOpenTo(user, eq(sections.id, sectionId));
+	if (!section) throw sectionNotFound();
+	return { user, section };
+}
+
+export async function manageSection(headers: Headers, sectionId: string): Promise<SectionAccess> {
+	const access = await openSection(headers, sectionId);
+	assertLecturer(access.user);
+	return access;
+}

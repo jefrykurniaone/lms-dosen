@@ -4,9 +4,16 @@ import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-o
 export const USER_ROLES = ['lecturer', 'student'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
+export const TERM_PARITIES = ['odd', 'even'] as const;
+export type TermParity = (typeof TERM_PARITIES)[number];
+
+export const ENROLLMENT_STATUSES = ['active', 'removed'] as const;
+export type EnrollmentStatus = (typeof ENROLLMENT_STATUSES)[number];
+
 const TIMESTAMP = { mode: 'timestamp_ms' } as const;
 const BOOLEAN = { mode: 'boolean' } as const;
 const CASCADE = { onDelete: 'cascade' } as const;
+const RESTRICT = { onDelete: 'restrict' } as const;
 
 export const users = sqliteTable(
 	'users',
@@ -94,4 +101,101 @@ export const setupLinks = sqliteTable(
 		createdAt: integer('created_at', TIMESTAMP).notNull()
 	},
 	(table) => [index('setup_links_user_id_idx').on(table.userId)]
+);
+
+export const programs = sqliteTable('programs', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	nameKey: text('name_key').notNull().unique(),
+	createdAt: integer('created_at', TIMESTAMP).notNull(),
+	updatedAt: integer('updated_at', TIMESTAMP).notNull()
+});
+
+export const courses = sqliteTable(
+	'courses',
+	{
+		id: text('id').primaryKey(),
+		programId: text('program_id').references(() => programs.id, RESTRICT),
+		name: text('name').notNull(),
+		nameKey: text('name_key').notNull(),
+		createdAt: integer('created_at', TIMESTAMP).notNull(),
+		updatedAt: integer('updated_at', TIMESTAMP).notNull()
+	},
+	(table) => [
+		uniqueIndex('courses_program_name_unique').on(table.programId, table.nameKey),
+		uniqueIndex('courses_shared_name_unique')
+			.on(table.nameKey)
+			.where(sql`${table.programId} is null`)
+	]
+);
+
+export const terms = sqliteTable(
+	'terms',
+	{
+		id: text('id').primaryKey(),
+		startYear: integer('start_year').notNull(),
+		parity: text('parity', { enum: TERM_PARITIES }).notNull(),
+		createdAt: integer('created_at', TIMESTAMP).notNull(),
+		updatedAt: integer('updated_at', TIMESTAMP).notNull()
+	},
+	(table) => [
+		uniqueIndex('terms_year_parity_unique').on(table.startYear, table.parity),
+		check('terms_parity_check', sql`${table.parity} in ('odd', 'even')`)
+	]
+);
+
+export const sections = sqliteTable(
+	'sections',
+	{
+		id: text('id').primaryKey(),
+		lecturerId: text('lecturer_id')
+			.notNull()
+			.references(() => users.id, RESTRICT),
+		courseId: text('course_id')
+			.notNull()
+			.references(() => courses.id, RESTRICT),
+		programId: text('program_id')
+			.notNull()
+			.references(() => programs.id, RESTRICT),
+		termId: text('term_id')
+			.notNull()
+			.references(() => terms.id, RESTRICT),
+		name: text('name').notNull(),
+		nameKey: text('name_key').notNull(),
+		createdAt: integer('created_at', TIMESTAMP).notNull(),
+		updatedAt: integer('updated_at', TIMESTAMP).notNull()
+	},
+	(table) => [
+		uniqueIndex('sections_lecturer_identity_unique').on(
+			table.lecturerId,
+			table.termId,
+			table.courseId,
+			table.programId,
+			table.nameKey
+		),
+		index('sections_course_id_idx').on(table.courseId),
+		index('sections_program_id_idx').on(table.programId),
+		index('sections_term_id_idx').on(table.termId)
+	]
+);
+
+export const enrollments = sqliteTable(
+	'enrollments',
+	{
+		id: text('id').primaryKey(),
+		sectionId: text('section_id')
+			.notNull()
+			.references(() => sections.id, RESTRICT),
+		studentId: text('student_id')
+			.notNull()
+			.references(() => users.id, RESTRICT),
+		status: text('status', { enum: ENROLLMENT_STATUSES }).notNull(),
+		createdAt: integer('created_at', TIMESTAMP).notNull(),
+		updatedAt: integer('updated_at', TIMESTAMP).notNull()
+	},
+	(table) => [
+		uniqueIndex('enrollments_section_student_unique').on(table.sectionId, table.studentId),
+		index('enrollments_student_id_idx').on(table.studentId),
+		check('enrollments_status_check', sql`${table.status} in ('active', 'removed')`)
+	]
 );

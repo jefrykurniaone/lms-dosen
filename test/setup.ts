@@ -1,11 +1,16 @@
 import { applyD1Migrations, reset } from 'cloudflare:test';
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach } from 'vitest';
+import { storedPasswordHash } from '#lib/server/auth.ts';
+import type { EnrollmentStatus, UserRole } from '#lib/server/db/schema.ts';
 import {
 	hashSetupToken,
+	internalEmail,
 	issueSetupLinkStatements,
 	newSetupToken
 } from '#lib/server/setup-links.ts';
+
+export type TestAccount = { id: string; cookie: string };
 
 export const ORIGIN = 'https://lms.example';
 export const SAMPLE_USERNAME = 'dosen.contoh';
@@ -13,7 +18,18 @@ export const SAMPLE_NAME = 'Dosen Contoh';
 export const SAMPLE_KEY = 'a'.repeat(64);
 export const OTHER_KEY = 'b'.repeat(64);
 
-const TABLES = ['users', 'accounts', 'sessions', 'setup_links', 'verifications'];
+const TABLES = [
+	'users',
+	'accounts',
+	'sessions',
+	'setup_links',
+	'verifications',
+	'programs',
+	'courses',
+	'terms',
+	'sections',
+	'enrollments'
+];
 
 beforeAll(async () => {
 	await exports.default!.fetch(`${ORIGIN}/api/health`);
@@ -63,6 +79,59 @@ export async function createLecturer(passwordKey = SAMPLE_KEY): Promise<void> {
 		username: SAMPLE_USERNAME,
 		passwordKey
 	});
+}
+
+export async function createAccount(username: string, role: UserRole): Promise<TestAccount> {
+	const id = crypto.randomUUID();
+	await env.DB.batch([
+		env.DB.prepare(
+			'insert into users (id, name, email, username, role, created_at, updated_at) values (?, ?, ?, ?, ?, 0, 0)'
+		).bind(id, `Nama ${username}`, internalEmail(id), username, role),
+		env.DB.prepare(
+			`insert into accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) values (?, ?, 'credential', ?, ?, 0, 0)`
+		).bind(crypto.randomUUID(), id, id, await storedPasswordHash(SAMPLE_KEY))
+	]);
+	const cookies = (await signIn(SAMPLE_KEY, username)).headers.getSetCookie();
+	return { id, cookie: cookies.map((cookie) => cookie.split(';')[0]).join('; ') };
+}
+
+export async function enroll(
+	sectionId: string,
+	studentId: string,
+	status: EnrollmentStatus = 'active'
+): Promise<void> {
+	await env.DB.prepare(
+		'insert into enrollments (id, section_id, student_id, status, created_at, updated_at) values (?, ?, ?, ?, 0, 0)'
+	)
+		.bind(crypto.randomUUID(), sectionId, studentId, status)
+		.run();
+}
+
+export async function createRecord(
+	collection: string,
+	body: unknown,
+	{ cookie }: TestAccount
+): Promise<string> {
+	const response = await send('POST', `/api/${collection}`, body, { cookie });
+	const [record] = Object.values(await response.json<Record<string, { id: string }>>());
+	return String(record?.id);
+}
+
+async function sampleTerm(lecturer: TestAccount): Promise<string> {
+	const existing = await env.DB.prepare('select id from terms').first<string>('id');
+	return existing ?? createRecord('terms', { startYear: 2026, parity: 'odd' }, lecturer);
+}
+
+export async function createSampleSection(lecturer: TestAccount, name = '1A'): Promise<string> {
+	const suffix = crypto.randomUUID();
+	const programId = await createRecord('programs', { name: `Arkeologi ${suffix}` }, lecturer);
+	const courseId = await createRecord(
+		'courses',
+		{ name: `Logika ${suffix}`, programId: null },
+		lecturer
+	);
+	const termId = await sampleTerm(lecturer);
+	return createRecord('sections', { courseId, programId, termId, name }, lecturer);
 }
 
 export async function count(table: string): Promise<number | null> {
