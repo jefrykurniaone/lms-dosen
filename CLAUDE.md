@@ -58,6 +58,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - `openSection(headers, sectionId)` from `access.ts` returns `{ user, section }` for its lecturer or an actively enrolled student, else throws 404 `section_not_found`.
 - `manageSection(headers, sectionId)` is `openSection` for a change: a student who may open the Kelas gets 403.
 - Never read `accounts.password` or mount `auth.handler`, because a password may only be checked after `login-attempts.ts` has recorded the attempt. Check one with `checkPassword` and hash a new one with `storedPasswordHash`, both from `auth.ts`.
+- After a successful `checkPassword`, a password change or a new session counts only while the checked hash is still stored: put `isCurrentPasswordHash(userId, hash)` from `login-attempts.ts` in the `where` of the write. `openSession(user, hash)` does this and returns `null` if the password was replaced meanwhile, so answer that like a wrong password.
 - ESLint rejects importing `password-hash.ts`, or `getAuth`, outside `auth.ts` and tests. A new config block that sets `no-restricted-imports` or `no-restricted-syntax` replaces that fence.
 - Make an initial password with `generatePassword()` from `#lib/generated-password.ts`.
 - While `mustChangePassword` is set, a hook answers 403 `password_change_required` on every API address except the session check, logout and `/api/password-changes`. The list is in `src/lib/server/password-gate.ts`.

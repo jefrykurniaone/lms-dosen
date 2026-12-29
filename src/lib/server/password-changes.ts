@@ -9,7 +9,7 @@ import {
 } from '#lib/server/auth.ts';
 import { getDb } from '#lib/server/db/client.ts';
 import { accounts, sessions, users } from '#lib/server/db/schema.ts';
-import { CREDENTIAL_PROVIDER } from '#lib/server/login-attempts.ts';
+import { CREDENTIAL_PROVIDER, isCurrentPasswordHash } from '#lib/server/login-attempts.ts';
 
 export type PasswordChange = { currentPasswordKey: string; passwordKey: string };
 
@@ -36,18 +36,39 @@ export function readPasswordChange(body: unknown): PasswordChange {
 	return { currentPasswordKey, passwordKey };
 }
 
-async function replacePassword(userId: string, passwordHash: string): Promise<void> {
+async function replacePassword(
+	userId: string,
+	verifiedHash: string,
+	passwordHash: string
+): Promise<boolean> {
 	const db = getDb();
 	const updatedAt = new Date();
+	const isStillVerified = isCurrentPasswordHash(userId, verifiedHash);
 	const isCredential = and(
 		eq(accounts.userId, userId),
 		eq(accounts.providerId, CREDENTIAL_PROVIDER)
 	);
-	await db.batch([
-		db.update(accounts).set({ password: passwordHash, updatedAt }).where(isCredential),
-		db.update(users).set({ mustChangePassword: false, updatedAt }).where(eq(users.id, userId)),
-		db.delete(sessions).where(eq(sessions.userId, userId))
+	const [, , replaced] = await db.batch([
+		db
+			.update(users)
+			.set({ mustChangePassword: false, updatedAt })
+			.where(and(eq(users.id, userId), isStillVerified)),
+		db.delete(sessions).where(and(eq(sessions.userId, userId), isStillVerified)),
+		db
+			.update(accounts)
+			.set({ password: passwordHash, updatedAt })
+			.where(and(isCredential, isStillVerified))
+			.returning({ id: accounts.id })
 	]);
+	return replaced.length > 0;
+}
+
+function currentPasswordIncorrect(): ApiError {
+	return new ApiError({
+		status: UNPROCESSABLE,
+		code: 'current_password_incorrect',
+		message: 'Current password is incorrect, or the account is locked'
+	});
 }
 
 export async function changePassword(
@@ -55,13 +76,12 @@ export async function changePassword(
 	{ currentPasswordKey, passwordKey }: PasswordChange
 ): Promise<{ user: SessionUser; cookies: string[] }> {
 	const verified = await checkPassword(username, currentPasswordKey);
-	if (!verified) {
-		throw new ApiError({
-			status: UNPROCESSABLE,
-			code: 'current_password_incorrect',
-			message: 'Current password is incorrect, or the account is locked'
-		});
-	}
-	await replacePassword(verified.id, await storedPasswordHash(passwordKey));
-	return openSession({ ...verified, mustChangePassword: false });
+	if (!verified) throw currentPasswordIncorrect();
+	const verifiedHash = await storedPasswordHash(currentPasswordKey);
+	const passwordHash = await storedPasswordHash(passwordKey);
+	const isReplaced = await replacePassword(verified.id, verifiedHash, passwordHash);
+	const session =
+		isReplaced && (await openSession({ ...verified, mustChangePassword: false }, passwordHash));
+	if (!session) throw currentPasswordIncorrect();
+	return session;
 }
