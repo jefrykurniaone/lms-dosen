@@ -20,9 +20,11 @@
 		"@types/istanbul-lib-instrument": "^1.7.8",
 		"@types/node": "^26.6.12",
 		"@vitest/coverage-istanbul": "^5.1.2",
+		"better-auth": "1.7.32",
 		"bits-ui": "^2.24.4",
 		"cf": "^1.4.0",
 		"cn": "^0.5.2",
+		"drizzle-kit": "^0.31.11",
 		"drizzle-orm": "^0.45.4",
 		"eslint": "^10.17.0",
 		"eslint-config-prettier": "^10.2.0",
@@ -52,10 +54,10 @@
 	"scripts": {
 		"prepare": "husky && npm run sync",
 		"sync": "svelte-kit sync && cf workers types --quiet && paraglide-js compile --silent --project ./project.inlang --outdir ./src/lib/paraglide --strategy localStorage baseLocale",
-		"dev": "vite dev",
+		"dev": "node --env-file-if-exists=.dev.vars node_modules/vite/bin/vite.js dev",
 		"build": "vite build",
 		"preview": "vite preview",
-		"preview:e2e": "rm -rf .cloudflare/state-e2e && vite build --mode e2e && vite preview --mode e2e --port ${E2E_PORT:-4173} --strictPort",
+		"preview:e2e": "rm -rf .cloudflare/state-e2e && cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --dir drizzle --local --persist-to .cloudflare/state-e2e && echo SERVER_SECRET=insecure-test-only-server-secret-0123456789 > .dev.vars.e2e && vite build --mode e2e && vite preview --mode e2e --port ${E2E_PORT:-4173} --strictPort",
 		"check": "npm run sync && svelte-check --fail-on-warnings",
 		"lint": "prettier --check . && eslint --max-warnings 0 .",
 		"format": "prettier --write .",
@@ -68,6 +70,11 @@
 			"eslint --max-warnings 0 --no-warn-ignored"
 		],
 		"*.{css,html,json,md,yml}": "prettier --write"
+	},
+	"overrides": {
+		"@esbuild-kit/core-utils": {
+			"esbuild": "^0.25.12"
+		}
 	},
 	"engines": {
 		"node": ">=26"

@@ -7,6 +7,7 @@ import {
 	toApiError,
 	type ApiError
 } from '#lib/server/api-error.ts';
+import { serverSecret } from '#lib/server/auth.ts';
 
 const API_PATH = /^\/api(\/|$)/;
 const METHOD_NOT_ALLOWED = 405;
@@ -36,6 +37,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (!API_PATH.test(event.url.pathname)) return resolve(event);
 
 	try {
+		serverSecret();
 		const response = await resolve(event);
 		const failure = failureOf(event, response);
 		return failure ? apiErrorResponse(failure, response.headers) : response;
