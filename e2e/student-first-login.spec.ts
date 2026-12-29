@@ -4,6 +4,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import { cfArguments, issueLecturerLink, type LinkTarget } from '../scripts/lecturer-link.ts';
 import { derivePasswordKey } from '../src/lib/password-key.ts';
 import { expectAccessible } from './axe.ts';
+import { expectInHeader, openHeader } from './header.ts';
 
 type Classroom = { openId: string; studentNumber: string };
 
@@ -143,7 +144,7 @@ async function walkFirstSignIn(page: Page, { openId }: Classroom) {
 	await page.goto('/login');
 	await signInWithKeyboard(page, INITIAL_PASSWORD);
 	await expect(page).toHaveURL(/\/password$/);
-	await expect(page.getByRole('banner')).toContainText(STUDENT_NAME);
+	await expectInHeader(page, STUDENT_NAME);
 	await expect(page.getByText(MUST_CHANGE)).toBeVisible();
 	await expectHeldBack(page, `/sections/${openId}`);
 	await expectHeldBack(page, '/');
@@ -167,15 +168,24 @@ async function walkFirstSignIn(page: Page, { openId }: Classroom) {
 	await expect(page.getByRole('heading', { name: 'Rincian Kelas' })).toBeVisible();
 }
 
+async function tabIntoHeader(page: Page): Promise<Locator> {
+	return openHeader(page, async (toggle) => {
+		await tabTo(page, toggle);
+		await page.keyboard.press('Enter');
+	});
+}
+
 async function walkLaterChange(page: Page) {
-	await tabTo(page, page.getByRole('link', { name: CHANGE_PASSWORD }));
+	const header = await tabIntoHeader(page);
+	await tabTo(page, header.getByRole('link', { name: CHANGE_PASSWORD }));
 	await page.keyboard.press('Enter');
 	await expectScreen(page, CHANGE_PASSWORD);
 	await expect(page.getByText(MUST_CHANGE)).toHaveCount(0);
 	await changeWithKeyboard(page, NEW_PASSWORD, LATER_PASSWORD);
 	await expectScreen(page, HOME_HEADING);
 
-	await tabTo(page, page.getByRole('button', { name: 'Keluar' }));
+	const again = await tabIntoHeader(page);
+	await tabTo(page, again.getByRole('button', { name: 'Keluar' }));
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(/\/login$/);
 	await expect(page.getByLabel('Username')).toBeVisible();

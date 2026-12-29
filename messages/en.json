@@ -11,6 +11,7 @@
 	"session_unavailable": "The server could not be reached. Reload this page.",
 	"sign_out": "Sign out",
 	"sign_out_failed": "Signing out failed. Try again.",
+	"header_menu": "Account menu",
 	"failure_network": "There is no connection to the server. Check your internet, then try again.",
 	"failure_unexpected": "Something went wrong. Try again in a moment.",
 	"login_title": "Sign in | LMS",

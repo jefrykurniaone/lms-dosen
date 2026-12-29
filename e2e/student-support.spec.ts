@@ -4,6 +4,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import { cfArguments, issueLecturerLink, type LinkTarget } from '../scripts/lecturer-link.ts';
 import { derivePasswordKey } from '../src/lib/password-key.ts';
 import { expectAccessible } from './axe.ts';
+import { useLanguage } from './header.ts';
 
 const TARGET: LinkTarget = { kind: 'local', persistTo: '.cloudflare/state-e2e' };
 const LECTURER_PASSWORD = 'Kopi-Tubruk-2026';
@@ -264,7 +265,7 @@ test('a reset with a lost answer is sent again with the same password', async ({
 test('the actions fit the narrowest width in English', async ({ page, baseURL }) => {
 	await createClassroom(page, String(baseURL));
 	await page.setViewportSize({ width: NARROWEST_WIDTH, height: 640 });
-	await page.getByRole('button', { name: 'English' }).click();
+	await useLanguage(page, 'English');
 	await expectSoundScreen(page);
 	await actionOf(page, 'Remove').click();
 	const dialog = page.getByRole('dialog');
