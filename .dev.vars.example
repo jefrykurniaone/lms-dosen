@@ -1,1 +1,7 @@
-# Copy this file to .dev.vars and fill it in. No secret is needed yet.
+# Copy this file to .dev.vars and fill it in. Git ignores .dev.vars.
+#
+# SERVER_SECRET signs the session cookie and is mixed into every stored password hash.
+# It needs at least 32 characters. Print a new one with:
+#   node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+# The API answers 500 server_misconfigured while it is empty or too short.
+SERVER_SECRET=

@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 const BUILT_WORKER = './.cloudflare/output/v1/workers/default';
 const MIGRATIONS = './drizzle';
 const MINIMUM_LINE_COVERAGE = 80;
+const TEST_SERVER_SECRET = 'insecure-test-only-server-secret-0123456789';
 
 export default defineConfig({
 	plugins: [
@@ -14,6 +15,7 @@ export default defineConfig({
 			miniflare: {
 				assets: { directory: `${BUILT_WORKER}/assets`, binding: 'ASSETS' },
 				bindings: {
+					SERVER_SECRET: TEST_SERVER_SECRET,
 					TEST_MIGRATIONS: existsSync(MIGRATIONS) ? await readD1Migrations(MIGRATIONS) : []
 				}
 			}
