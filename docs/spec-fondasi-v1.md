@@ -2,8 +2,8 @@
 
 - Spec: `.scratch/lms-fondasi/spec-01-fondasi.md`
 - Map: `.scratch/lms-fondasi/map.md`
-- Tickets: `.scratch/lms-fondasi/issues/01` to `10`
-- Copied 2026-12-29 onto `feat/lms-fondasi`. The tracker is local and ignored by Git, so these paths exist only on the owner's machine.
+- Tickets: `.scratch/lms-fondasi/issues/01` to `19`
+- Copied 2026-12-30 onto `feat/lms-fondasi`. The tracker is local and ignored by Git, so these paths exist only on the owner's machine.
 
 ---
 
@@ -66,11 +66,11 @@ Non-goals:
 
 ## Implementation decisions
 
-**Hosting.** Satu Worker utama di Cloudflare menyajikan tampilan dan API, dengan D1 untuk data dan R2 untuk file. Backup berjalan di Worker kecil yang terpisah, karena Worker buatan SvelteKit tidak bisa menerima jadwal. Semuanya berada di akun Cloudflare khusus aplikasi ini. *Kenapa:* serah terima cukup dengan mengundang pemilik baru; tidak ada cara resmi yang ditemukan untuk memindahkan Worker, D1, atau R2 antar-akun. Alamat memakai `workers.dev` yang gratis. D1 dibuat dengan petunjuk lokasi Asia-Pasifik sejak awal, karena jarak ke database terasa di setiap halaman.
+**Hosting.** Satu Worker utama di Cloudflare menyajikan tampilan dan API, dengan D1 untuk data dan R2 untuk file. *(Hasil: R2 baru dipakai untuk backup. Bucket file menyusul bersama spec materi.)* Backup berjalan di Worker kecil yang terpisah, karena Worker buatan SvelteKit tidak bisa menerima jadwal. Semuanya berada di akun Cloudflare khusus aplikasi ini. *Kenapa:* serah terima cukup dengan mengundang pemilik baru; tidak ada cara resmi yang ditemukan untuk memindahkan Worker, D1, atau R2 antar-akun. Alamat memakai `workers.dev` yang gratis. D1 dibuat dengan petunjuk lokasi Asia-Pasifik sejak awal, karena jarak ke database terasa di setiap halaman.
 
 **Tampilan dirender di browser.** SvelteKit dengan Svelte 5 berjalan tanpa server rendering, dan server hanya melayani API lewat endpoint SvelteKit. Halaman disajikan sebagai file statis, jadi membukanya tidak memakai jatah request maupun CPU. *Kenapa:* cek sesi saja sudah memakan 2,3 sampai 2,9 ms dari 10 ms pada pengukuran lokal. Development memakai Node.js. Kode aplikasi tidak memakai API khusus Node atau Bun yang tidak ada di Workers.
 
-**Gerbang CPU.** Sebelum fitur lain dibangun, login dan cek sesi diukur di server Cloudflare asli. Lolos jika p99 CPU paling tinggi 8 ms dari minimal 200 request per operasi, tanpa Error 1102. Kalau gagal, endpoint SvelteKit diganti API yang lebih ramping, dan tampilannya tetap.
+**Gerbang CPU.** Sebelum fitur lain dibangun, login dan cek sesi diukur di server Cloudflare asli. Lolos jika p99 CPU paling tinggi 8 ms dari minimal 200 request per operasi, tanpa Error 1102. Kalau gagal, endpoint SvelteKit diganti API yang lebih ramping, dan tampilannya tetap. *(Hasil: aturan ukurnya berubah menjadi 500 request per operasi, lihat Catatan hasil.)*
 
 **Login.** Better Auth dengan plugin username, versi dikunci persis. Pendaftaran mandiri dimatikan. Better Auth mewajibkan email, jadi kolom itu diisi alamat internal pada domain `.invalid` yang tidak pernah ditampilkan.
 
@@ -123,7 +123,7 @@ tersimpan = HMAC-SHA256(rahasia server, kunci)
 
 **Backup.** Setiap Minggu pukul 02.00 WIB, database diekspor ke bucket R2 khusus backup dan 8 salinan terakhir disimpan. *Kenapa bucket sendiri:* pembersihan salinan lama tidak akan pernah menyentuh file kuliah. D1 juga bisa dikembalikan ke titik mana pun dalam 7 hari terakhir. Langkah pemulihan ditulis dan dicoba sekali.
 
-**CI.** Lint, pemeriksaan tipe, test, build, coverage minimal 80%, dan SonarCloud berjalan di GitHub Actions. Deploy berjalan dari CI setelah perubahan masuk ke `main`. Husky dan lint-staged berjalan sebelum commit.
+**CI.** Lint, pemeriksaan tipe, test, build, coverage minimal 80%, dan SonarCloud berjalan di GitHub Actions. Deploy berjalan dari CI setelah perubahan masuk ke `main`. *(Hasil: workflow-nya siap, belum pernah berjalan. Deploy produksi pertama dikerjakan manual oleh pemilik.)* Husky dan lint-staged berjalan sebelum commit.
 
 ## Testing decisions
 
@@ -133,7 +133,7 @@ Test yang baik memeriksa perilaku dari luar: request masuk, jawaban dan isi data
 - **Browser untuk alur penting.** Dosen login, mengimpor, lalu mahasiswa login dan mengganti password. Termasuk pemeriksaan WCAG otomatis. Menangkap hash di browser yang tidak cocok dengan server.
 - **CPU di Cloudflare asli.** Diukur setelah deploy, bukan di CI, karena PC tidak mewakili server mereka.
 
-Setiap endpoint Kelas punya test untuk mahasiswa Kelas lain, mahasiswa yang sudah dikeluarkan, dan pengunjung tanpa login. Belum ada contoh test di repo ini. Cara uji API sudah dibuktikan di kerangka percobaan pada 2026-12-29: endpoint hasil build berjalan di runtime Workers dengan D1 lokal, dan coverage terbaca sampai ke baris sumber.
+Setiap endpoint Kelas punya test untuk mahasiswa Kelas lain, mahasiswa yang sudah dikeluarkan, dan pengunjung tanpa login. Belum ada contoh test di repo ini. *(Per 2026-12-28. Hasil: 496 test dan 132 test browser.)* Cara uji API sudah dibuktikan di kerangka percobaan pada 2026-12-29: endpoint hasil build berjalan di runtime Workers dengan D1 lokal, dan coverage terbaca sampai ke baris sumber.
 
 ## Success criteria
 
@@ -155,3 +155,39 @@ Materi, tugas, nilai, notifikasi, arsip, banyak dosen, login Google, email, doma
 - R2 tidak punya batas tagihan yang bisa disetel, jadi batasnya ditegakkan aplikasi (spec materi dan tugas). Budget alert dipasang sebagai alarm tambahan.
 - Pengukuran lokal memakai Better Auth 1.7.32 dengan penyimpanan memori, bukan D1.
 - Uji undangan Super Administrator dilakukan sebelum ada data asli, karena sumber di forum bertentangan dengan dokumentasi.
+
+## Catatan hasil
+
+Ditulis 2026-12-30, saat run `lms-fondasi` ditutup. Bagian di atas adalah rencana per 2026-12-28; bagian ini mencatat apa yang benar-benar dibuat.
+
+**Yang selesai.** Semua user story punya implementasi di `feat/lms-fondasi`. Semua kode berjalan di lingkungan lokal, dan versi sampai impor mahasiswa pernah di-deploy ke lingkungan uji. Produksi belum di-deploy.
+
+**Status success criteria:**
+
+| Kriteria | Status per 2026-12-30 |
+|---|---|
+| Dosen mengimpor 40 mahasiswa sendiri | Terbukti di test browser dengan data fiktif |
+| Mahasiswa login dari HP dan ganti password | Terbukti di browser berukuran HP. Login dosen juga dicoba di HP asli |
+| 404 untuk mahasiswa yang tidak terdaftar | Terbukti di test dan di browser |
+| p99 CPU login dan cek sesi maksimal 8 ms | Diterima pemilik, bukan lolos resmi. Lihat di bawah |
+| WCAG otomatis 0 pelanggaran | Terbukti di mode terang dan gelap |
+| Satu backup dipulihkan dengan jumlah baris sama | Terbukti di lingkungan uji |
+| Tagihan Rp0 | Belum bisa dibuktikan sebelum produksi berjalan |
+
+**Yang berbeda dari rencana:**
+
+- **Gerbang CPU.** Aturannya menjadi 500 request per operasi, dan request yang tidak tercatat dihitung paling lambat. Skripnya menjawab "tidak ada putusan", karena analytics Cloudflare kehilangan sekitar 1,2% baris. Dari yang tercatat, p99 login 6,76 ms dan cek sesi 6,57 ms, dan pemilik menerimanya.
+- **CPU login belum diukur ulang.** Sesudah pengukuran itu, login yang berhasil memakai 4 query database, sebelumnya 3.
+- **CPU impor.** Impor dikirim 10 mahasiswa per tahap. Dari 100 tahap, 99 tercatat dan 2 di atas 8 ms, tanpa Error 1102. Pemilik menerimanya.
+- **Penguncian akun** dipasang di luar Better Auth, dan hanya endpoint yang diizinkan yang terbuka.
+- **Backup** memakai Cron Trigger yang memulai Workflow, karena jadwal bawaan Workflow butuh paket berbayar. Setelah pemulihan, tabel sesi dikosongkan, jadi semua orang login ulang.
+- **Reset password** hanya berlaku untuk mahasiswa yang masih aktif di Kelas. Yang sudah dikeluarkan diaktifkan kembali dulu.
+- **Serah terima.** Akun kedua terbukti bisa mengurus hosting, dan tetap menjadi akun cadangan pemilik.
+
+**Tambahan di luar rencana:** pengalihan ke HTTPS, menu burger di HP, toast error yang tetap tampil sampai ditutup, dan perlindungan saat password diganti bersamaan dengan login atau reset.
+
+**Diketahui dan diterima:**
+
+- Tautan aktivasi baru untuk dosen mengakhiri semua sesinya, tetapi password lama masih berlaku sampai tautan itu dibuka.
+- Mahasiswa boleh memakai lagi password lamanya setelah reset.
+- Tampilan belum dicoba di Safari iPhone.
