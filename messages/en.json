@@ -148,7 +148,16 @@
 	"section_nav_settings": "Settings",
 	"students_heading": "Students",
 	"students_title": "Students of {name} | LMS",
-	"students_count": "{count} students",
+	"students_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} student",
+				"countPlural=other": "{count} students"
+			}
+		}
+	],
 	"students_empty": "This class has no students yet. Import them from Excel, or add them one by one.",
 	"students_failed": "The student list could not be loaded. Reload this page.",
 	"student_number": "Student number",
@@ -203,7 +212,16 @@
 	"import_count_enrolled": "{count} already enrolled",
 	"import_count_problem": "{count} with a problem, skipped",
 	"import_nobody": "This file has no students to enroll.",
-	"import_start": "Import {count} students",
+	"import_start": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Import {count} student",
+				"countPlural=other": "Import {count} students"
+			}
+		}
+	],
 	"import_sending": "Importing students…",
 	"import_progress": "{done} of {total} students prepared",
 	"import_keep_open": "Keep this screen open until the import is done.",
@@ -211,9 +229,36 @@
 	"import_continue": "Continue the import",
 	"import_session_ended": "Your session has ended. Leave this screen open, sign in again in a new tab, then continue here.",
 	"import_done": "Import finished",
-	"import_done_created": "{count} new accounts created",
-	"import_done_enrolled": "{count} students with an account enrolled",
-	"import_done_already": "{count} students were already enrolled",
+	"import_done_created": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} new account created",
+				"countPlural=other": "{count} new accounts created"
+			}
+		}
+	],
+	"import_done_enrolled": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} student with an account enrolled",
+				"countPlural=other": "{count} students with an account enrolled"
+			}
+		}
+	],
+	"import_done_already": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} student was already enrolled",
+				"countPlural=other": "{count} students were already enrolled"
+			}
+		}
+	],
 	"import_done_refused": "Could not be enrolled: {numbers}",
 	"import_passwords_once": "Download the password list now. It cannot be made again after you close this screen.",
 	"import_download": "Download the password list",
