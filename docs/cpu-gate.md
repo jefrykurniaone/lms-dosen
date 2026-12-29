@@ -4,12 +4,13 @@ The free plan stops a request that uses too much CPU time (Error 1102). Before m
 
 ## Threshold
 
-For each of the two operations, over at least 200 requests:
+Each of the two operations is sent 500 times. It passes only when all of these hold:
 
-- p99 CPU time of at most **8 ms**, and
-- no invocation that exceeded the CPU or resource limit.
+- p99 CPU time of at most **8 ms**, over all requests sent,
+- every request got the expected answer, and
+- no recorded invocation has a status other than `success`, so none exceeded the CPU or resource limit.
 
-The limit is the constant `P99_CPU_LIMIT_MS` in `scripts/measure-cpu.ts`. No option changes it.
+The limit is the constant `P99_CPU_LIMIT_MS` in `scripts/cpu-verdict.ts`. No option changes it, and no option measures only one of the operations.
 
 ## Method
 
@@ -24,18 +25,16 @@ The script:
 2. Derives the password key once, as the browser does, and signs in once. It stops if that fails, so a wrong password does not lock the account.
 3. Sends one request at a time, starting one every 3 seconds (`REQUEST_INTERVAL_MS`). No option changes it.
 4. Gives each operation its own window, starting on a 5-minute boundary, so no 5-minute or shorter bucket holds both.
-5. Reads `workersInvocationsAdaptive` of the [GraphQL Analytics API](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/) for the Worker and the window: the number of invocations, their status, `cpuTimeP50` and `cpuTimeP99`. It asks every 30 seconds, for up to 20 minutes per operation, until the count reaches the number sent. The count can go up and down between answers. The script judges one single answer and never combines the best parts of several.
+5. Reads `workersInvocationsAdaptive` of the [GraphQL Analytics API](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/) for the Worker and the window, one row for each second and status. At this pace a row is one request, and its CPU time quantile is the CPU time of that request.
+6. Asks every 30 seconds until every request sent has its row, or until 15 minutes after the end of the window, and then judges the last answer. It judges one single answer and never combines several. A failed query is not an answer. The first operation is read after the second one has been sent, so it usually has one answer to judge. If no query has succeeded by the deadline, the script stops after at least three attempts.
 
-### Why the requests are paced
+### The p99
 
-Sent too fast, this volume is sampled, and a sampled window gives no verdict. On 2026-12-29 on the test Worker, with 200 requests per operation:
+The p99 is the nearest rank over the requests **sent**: put the CPU times in ascending order and take the one at position 0.99 x sent, rounded up. For 500 requests that is position 495.
 
-| Sending                          | Sign-in              | Session check                                                      |
-| -------------------------------- | -------------------- | ------------------------------------------------------------------ |
-| Two at a time, no pause          | sample interval 1.67 | sample interval 2.67                                               |
-| One at a time, 1.5 s before each | sample interval 1    | sample interval 1.02, count 179 to 195 across polls for 20 minutes |
+The analytics does not record every request. Rows get lost even when nothing is sampled: on 2026-12-29 on the test Worker, 200 requests sent 3 seconds apart were all answered with a sample interval of 1, and each window still held 199. The [adaptive sampling](https://developers.cloudflare.com/analytics/graphql-api/sampling/) of this data drops more when requests are sent fast.
 
-So the script waits longer. That 3 seconds is slow enough is not yet shown by a run with this script.
+So a request that was sent and has no row counts as **slower than every recorded one**. Lost data therefore never helps: with no other traffic in the window, the figure is never lower than the p99 of the requests sent. Of 500 requests, up to 5 may be unrecorded, and each takes one of the 5 places above position 495. With 6 or more, position 495 is an unrecorded request, the p99 is unbounded and there is no verdict.
 
 ### Unit
 
@@ -47,7 +46,7 @@ Needed:
 
 - The test environment, deployed, with a lecturer account that has a password ([deploy.md](deploy.md#test-environment)).
 - An API token of its own, with the single permission **Account, Account Analytics, Read** ([how to create it](https://developers.cloudflare.com/analytics/graphql-api/getting-started/authentication/api-token-auth/)). The token of the deploy workflow cannot read analytics. `cf` has no command for this query, so the login of `cf auth login` is not used. The query works against the real API with a token that has only this permission. Do not store this token in GitHub.
-- No other traffic to the Worker while it runs, the phone and laptop check included.
+- No other traffic to the Worker while it runs, the phone and laptop check included. The script detects other traffic only when two requests fall in one second or when there are more rows than requests sent.
 
 ```bash
 read -rs MEASURE_PASSWORD && export MEASURE_PASSWORD    # the account's password
@@ -62,28 +61,32 @@ CLOUDFLARE_API_TOKEN="$analytics_token" CLOUDFLARE_ACCOUNT_ID=<account id> \
 unset MEASURE_PASSWORD analytics_token
 ```
 
-The password and the token come from the environment only and are never printed. `--requests <n>` raises the number of requests per operation; fewer than 200 is refused.
+The password and the token come from the environment only and are never printed. `--requests <n>` raises the number of requests per operation; fewer than 500 is refused.
 
-Sending takes 20 minutes: 200 requests, one every 3 seconds, for each of the two operations. With the waits for the two windows and for the analytics, a run takes at most about 71 minutes. The script prints both figures before it sends. It leaves one session in the database for each sign-in.
+Sending takes 50 minutes: 500 requests, one every 3 seconds, for each of the two operations. With the waits for the two windows and for the analytics, a run takes at most about 77 minutes. The script prints both figures before it sends, so start it where it can run that long. It leaves one session in the database for each sign-in.
 
 ## Read the result
 
-The script prints the window, the counts, p50, p99 and `PASS` or `FAIL` for each operation, and ends with `CPU gate: PASS` (exit code 0) or `CPU gate: FAIL` (exit code 1).
+For each operation the script prints the window, the requests sent, answered, recorded and unrecorded, the p50 and the slowest of the recorded ones, how many of them were above 8 ms and above 10 ms, the p99 by the rule above, and `PASS`, `FAIL` or `NO VERDICT` with its reasons. It ends with `CPU gate:` and the same three words: `FAIL` when an operation failed, otherwise `NO VERDICT` when one has no verdict. The exit code is 0 for `PASS` and 1 for everything else.
 
-| Reason of a `FAIL`             | Meaning                                                             |
-| ------------------------------ | ------------------------------------------------------------------- |
-| CPU p99 above 8 ms             | The gate failed                                                     |
-| Invocations exceeded the limit | The gate failed                                                     |
-| Unexpected answers             | A request failed. Find out why before reading the CPU times         |
-| Incomplete metrics             | No verdict. The analytics did not show every request in time        |
-| More counted than sent         | No verdict. Other traffic was in the window, or the count is scaled |
-| Sampled window                 | No verdict. The figures come from a part of the requests            |
+| Verdict      | Reason                                      | Meaning                                             |
+| ------------ | ------------------------------------------- | --------------------------------------------------- |
+| `FAIL`       | CPU p99 above 8 ms                          | The gate failed                                     |
+| `FAIL`       | invocations exceeded the CPU limit          | The gate failed                                     |
+| `FAIL`       | invocations did not succeed                 | A recorded status other than `success`              |
+| `FAIL`       | only some requests got the expected answer  | Find out why before reading the CPU times           |
+| `NO VERDICT` | p99 is unbounded                            | Too many requests unrecorded, 6 or more of 500      |
+| `NO VERDICT` | other traffic: rows not for exactly one     | Two requests in one second, which the pace excludes |
+| `NO VERDICT` | other traffic: more rows than requests sent | Something else called the Worker                    |
+| `NO VERDICT` | no analytics query was answered             | Check the token, the account id and the network     |
 
-The analytics data is [adaptively sampled](https://developers.cloudflare.com/analytics/graphql-api/sampling/): a count can be an estimate, scaled up from the events that were kept, and `sampleInterval` above 1 shows it. This volume is sampled when it is sent fast (see above). A sampled or otherwise incomplete measurement does not pass. A run is valid only as a whole, so run both operations again.
+Other traffic and an unanswered query give `NO VERDICT` whatever else is listed, because the figures are not those of the run. An error that stops the script, such as a refused first query or sign-in, also ends with `CPU gate: NO VERDICT`.
+
+`NO VERDICT` is not a pass. A run is valid only as a whole, so run both operations again.
 
 ## When the gate fails
 
-The run stops. The owner gets the figures and a proposal for making the server leaner, and decides what happens next. The threshold is not loosened.
+On `FAIL` the run stops. The owner gets the figures and a proposal for making the server leaner, and decides what happens next. The threshold is not loosened.
 
 ## Results
 

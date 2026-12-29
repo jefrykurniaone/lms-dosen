@@ -2,127 +2,42 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { derivePasswordKey } from '../src/lib/password-key.ts';
 import { isValidUsername, normalizeUsername } from '../src/lib/username.ts';
+import {
+	ANALYTICS_QUERY,
+	gateOf,
+	judge,
+	NO_VERDICT,
+	parseAnalytics,
+	PASS,
+	reportOf,
+	type Row,
+	type Sent,
+	type Verdict
+} from './cpu-verdict.ts';
 
-export const P99_CPU_LIMIT_MS = 8;
-
-const MINIMUM_REQUESTS = 200;
+const MINIMUM_REQUESTS = 500;
 const REQUEST_INTERVAL_MS = 3000;
-const MICROSECONDS_PER_MS = 1000;
 const MINUTE_MS = 60_000;
 const WINDOW_BUCKET_MS = 5 * MINUTE_MS;
 const WINDOW_MARGIN_MS = 15_000;
 const POLL_INTERVAL_MS = 30_000;
-const POLL_DEADLINE_MS = 20 * MINUTE_MS;
+const POLL_DEADLINE_MS = 15 * MINUTE_MS;
+const MINIMUM_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 30_000;
-const UNSAMPLED_INTERVAL = 1;
 const JSON_TYPE = 'application/json';
 const ANALYTICS_URL = 'https://api.cloudflare.com/client/v4/graphql';
 const SIGN_IN_PATH = '/api/auth/sign-in/username';
 const SESSION_PATH = '/api/auth/get-session';
-const CPU_ERROR_STATUSES = new Set(['exceededResources', 'exceededCpu']);
-const ROWS = 'workersInvocationsAdaptive';
-const IN_WINDOW = 'filter: { scriptName: $scriptName, datetime_geq: $start, datetime_leq: $end }';
-const ANALYTICS_QUERY = `
-query WorkerCpu($accountTag: string!, $scriptName: string!, $start: Time!, $end: Time!) {
-	viewer { accounts(filter: { accountTag: $accountTag }) {
-		total: ${ROWS}(limit: 1, ${IN_WINDOW}) {
-			sum { requests } avg { sampleInterval } quantiles { cpuTimeP50 cpuTimeP99 }
-		}
-		byStatus: ${ROWS}(limit: 20, ${IN_WINDOW}) { sum { requests } dimensions { status } }
-	} }
-}`;
 const USAGE = `Measures the CPU time of sign-in and session check on a deployed Worker.
   MEASURE_PASSWORD=... CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... \\
     node scripts/measure-cpu.ts --origin https://<address> --worker <name> --username <username>
   --requests <n>  Requests per operation, ${MINIMUM_REQUESTS} or more`;
-const NOTHING_COUNTED = {
-	counted: 0,
-	succeeded: 0,
-	cpuExceeded: 0,
-	sampleInterval: UNSAMPLED_INTERVAL,
-	p50Us: Number.NaN,
-	p99Us: Number.NaN
-};
-
 export class UsageError extends Error {}
 type Settings = ReturnType<typeof readSettings>;
-type Analytics = typeof NOTHING_COUNTED;
 type Operation = { name: string; send: () => Promise<boolean> };
-type Sent = { name: string; sent: number; answered: number; start: Date; end: Date };
-type Measurement = Sent & { analytics: Analytics };
-
-type Row = {
-	sum?: { requests?: number };
-	avg?: { sampleInterval?: number };
-	quantiles?: { cpuTimeP50?: number; cpuTimeP99?: number };
-	dimensions?: { status?: string };
-};
-
-type Answer = {
-	data?: { viewer?: { accounts?: { total: Row[]; byStatus: Row[] }[] } } | null;
-	errors?: { message: string }[] | null;
-};
 
 function messageOf(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
-}
-
-function requestsWith(rows: Row[], isWanted: (status: string) => boolean): number {
-	return rows
-		.filter((row) => isWanted(row.dimensions?.status ?? ''))
-		.reduce((sum, row) => sum + (row.sum?.requests ?? 0), 0);
-}
-
-export function parseAnalytics(answer: Answer): Analytics {
-	if (answer.errors?.length) {
-		const reasons = answer.errors.map((error) => error.message).join('; ');
-		throw new Error(`Analytics refused the query: ${reasons}`);
-	}
-	const account = answer.data?.viewer?.accounts?.[0];
-	if (!account) throw new Error('No account answered: check CLOUDFLARE_ACCOUNT_ID and the token');
-	const [total] = account.total;
-	if (!total) return NOTHING_COUNTED;
-	return {
-		counted: total.sum?.requests ?? 0,
-		succeeded: requestsWith(account.byStatus, (status) => status === 'success'),
-		cpuExceeded: requestsWith(account.byStatus, (status) => CPU_ERROR_STATUSES.has(status)),
-		sampleInterval: Number(total.avg?.sampleInterval),
-		p50Us: Number(total.quantiles?.cpuTimeP50),
-		p99Us: Number(total.quantiles?.cpuTimeP99)
-	};
-}
-
-export function problemsOf({ sent, answered, analytics }: Measurement): string[] {
-	const { counted, succeeded, cpuExceeded, sampleInterval, p99Us } = analytics;
-	const checks: [boolean, string][] = [
-		[answered < sent, `only ${answered} of ${sent} requests got the expected answer`],
-		[counted < sent, `incomplete metrics: analytics counted ${counted} of ${sent}`],
-		[counted > sent, `${counted} counted for ${sent} sent: other traffic or sampling`],
-		[sampleInterval !== UNSAMPLED_INTERVAL, `sampled window, interval ${sampleInterval}`],
-		[succeeded < sent, `analytics shows ${succeeded} successful invocations of ${sent}`],
-		[cpuExceeded > 0, `${cpuExceeded} invocations exceeded the CPU limit`],
-		[!(p99Us > 0), 'no CPU p99 was reported'],
-		[p99Us > P99_CPU_LIMIT_MS * MICROSECONDS_PER_MS, `CPU p99 above ${P99_CPU_LIMIT_MS} ms`]
-	];
-	return checks.filter(([isProblem]) => isProblem).map(([, problem]) => problem);
-}
-
-function cpuTime(microseconds: number): string {
-	if (!Number.isFinite(microseconds)) return 'not reported';
-	return `${(microseconds / MICROSECONDS_PER_MS).toFixed(2)} ms (${microseconds} us)`;
-}
-
-function reportOf(measurement: Measurement): string {
-	const { name, sent, answered, start, end, analytics } = measurement;
-	const { counted, succeeded, cpuExceeded, sampleInterval, p50Us, p99Us } = analytics;
-	const problems = problemsOf(measurement);
-	return [
-		`${name}: ${sent} sent, ${answered} answered as expected`,
-		`  window ${start.toISOString()} to ${end.toISOString()}`,
-		`  analytics: ${counted} invocations, ${succeeded} successful, ${cpuExceeded} exceeded CPU, sample interval ${sampleInterval}`,
-		`  CPU p50 ${cpuTime(p50Us)}, p99 ${cpuTime(p99Us)}, limit ${P99_CPU_LIMIT_MS} ms`,
-		`  ${problems.length === 0 ? 'PASS' : `FAIL: ${problems.join('; ')}`}`
-	].join('\n');
 }
 
 function guardedFetch(url: string, init: RequestInit): Promise<Response> {
@@ -132,7 +47,7 @@ function guardedFetch(url: string, init: RequestInit): Promise<Response> {
 	});
 }
 
-async function readAnalytics(settings: Settings, start: Date, end: Date): Promise<Analytics> {
+async function readAnalytics(settings: Settings, start: Date, end: Date): Promise<Row[]> {
 	const { accountId: accountTag, apiToken, workerName: scriptName } = settings;
 	const variables = { accountTag, scriptName, start, end };
 	const response = await guardedFetch(ANALYTICS_URL, {
@@ -149,16 +64,18 @@ async function readAnalytics(settings: Settings, start: Date, end: Date): Promis
 }
 
 async function waitForAnalytics(settings: Settings, { start, end, sent }: Sent) {
-	const deadline = Date.now() + POLL_DEADLINE_MS;
-	let latest = NOTHING_COUNTED;
-	for (;;) {
+	const deadline = end.getTime() + POLL_DEADLINE_MS;
+	let latest: Row[] | undefined;
+	for (let attempt = 1; ; attempt += 1) {
 		try {
 			latest = await readAnalytics(settings, start, end);
 		} catch (error) {
-			console.log(`${messageOf(error)}. Trying again.`);
+			console.log(messageOf(error));
 		}
-		if (latest.counted >= sent || Date.now() >= deadline) return latest;
-		console.log(`analytics has ${latest.counted} of ${sent} requests, waiting`);
+		const recorded = latest?.length ?? 0;
+		const isLast = Date.now() >= deadline && (latest !== undefined || attempt >= MINIMUM_ATTEMPTS);
+		if (recorded >= sent || isLast) return latest;
+		console.log(`analytics has ${recorded} of ${sent} requests, waiting`);
 		await sleep(POLL_INTERVAL_MS);
 	}
 }
@@ -199,7 +116,8 @@ async function sendPaced(total: number, send: Operation['send']): Promise<number
 
 function durationOf(operations: number, requests: number): string {
 	const sending = (operations * requests * REQUEST_INTERVAL_MS) / MINUTE_MS;
-	const waiting = operations * (WINDOW_BUCKET_MS + WINDOW_MARGIN_MS + POLL_DEADLINE_MS);
+	const lastWindow = WINDOW_MARGIN_MS + MINUTE_MS + POLL_DEADLINE_MS;
+	const waiting = operations * (WINDOW_BUCKET_MS + WINDOW_MARGIN_MS) + lastWindow;
 	return `Sending takes ${sending} minutes. With the window and analytics waits, at most ${Math.ceil(sending + waiting / MINUTE_MS)} minutes.`;
 }
 
@@ -234,14 +152,15 @@ async function sendOperations(settings: Settings): Promise<Sent[]> {
 
 async function measureCpu(settings: Settings): Promise<boolean> {
 	await readAnalytics(settings, new Date(Date.now() - MINUTE_MS), new Date());
-	let isPass = true;
+	const verdicts: Verdict[] = [];
 	for (const result of await sendOperations(settings)) {
-		const measurement = { ...result, analytics: await waitForAnalytics(settings, result) };
-		console.log(reportOf(measurement));
-		isPass &&= problemsOf(measurement).length === 0;
+		const judgement = judge(result, await waitForAnalytics(settings, result));
+		console.log(reportOf(result, judgement));
+		verdicts.push(judgement.verdict);
 	}
-	console.log(isPass ? 'CPU gate: PASS' : 'CPU gate: FAIL');
-	return isPass;
+	const gate = gateOf(verdicts);
+	console.log(`CPU gate: ${gate}`);
+	return gate === PASS;
 }
 
 function readArguments(argv: string[]) {
@@ -294,7 +213,8 @@ if (import.meta.main) {
 		process.exitCode = (await measureCpu(settings)) ? 0 : 1;
 	} catch (error) {
 		const message = messageOf(error);
-		console.error(error instanceof UsageError ? `${message}\n\n${USAGE}` : message);
+		const isUsage = error instanceof UsageError;
+		console.error(isUsage ? `${message}\n\n${USAGE}` : `${message}\nCPU gate: ${NO_VERDICT}`);
 		process.exitCode = 1;
 	}
 }
