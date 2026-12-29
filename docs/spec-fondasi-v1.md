@@ -2,7 +2,7 @@
 
 - Spec: `.scratch/lms-fondasi/spec-01-fondasi.md`
 - Map: `.scratch/lms-fondasi/map.md`
-- Tickets: `.scratch/lms-fondasi/issues/01` to `19`
+- Tickets: `.scratch/lms-fondasi/issues/01` to `20`
 - Copied 2026-12-30 onto `feat/lms-fondasi`. The tracker is local and ignored by Git, so these paths exist only on the owner's machine.
 
 ---
@@ -133,7 +133,7 @@ Test yang baik memeriksa perilaku dari luar: request masuk, jawaban dan isi data
 - **Browser untuk alur penting.** Dosen login, mengimpor, lalu mahasiswa login dan mengganti password. Termasuk pemeriksaan WCAG otomatis. Menangkap hash di browser yang tidak cocok dengan server.
 - **CPU di Cloudflare asli.** Diukur setelah deploy, bukan di CI, karena PC tidak mewakili server mereka.
 
-Setiap endpoint Kelas punya test untuk mahasiswa Kelas lain, mahasiswa yang sudah dikeluarkan, dan pengunjung tanpa login. Belum ada contoh test di repo ini. *(Per 2026-12-28. Hasil: 496 test dan 132 test browser.)* Cara uji API sudah dibuktikan di kerangka percobaan pada 2026-12-29: endpoint hasil build berjalan di runtime Workers dengan D1 lokal, dan coverage terbaca sampai ke baris sumber.
+Setiap endpoint Kelas punya test untuk mahasiswa Kelas lain, mahasiswa yang sudah dikeluarkan, dan pengunjung tanpa login. Belum ada contoh test di repo ini. *(Per 2026-12-28. Hasil: 549 test dan 148 test browser.)* Cara uji API sudah dibuktikan di kerangka percobaan pada 2026-12-29: endpoint hasil build berjalan di runtime Workers dengan D1 lokal, dan coverage terbaca sampai ke baris sumber.
 
 ## Success criteria
 
@@ -169,7 +169,7 @@ Ditulis 2026-12-30, saat run `lms-fondasi` ditutup. Bagian di atas adalah rencan
 | Dosen mengimpor 40 mahasiswa sendiri | Terbukti di test browser dengan data fiktif |
 | Mahasiswa login dari HP dan ganti password | Terbukti di browser berukuran HP. Login dosen juga dicoba di HP asli |
 | 404 untuk mahasiswa yang tidak terdaftar | Terbukti di test dan di browser |
-| p99 CPU login dan cek sesi maksimal 8 ms | Diterima pemilik, bukan lolos resmi. Lihat di bawah |
+| p99 CPU login dan cek sesi maksimal 8 ms | Login lolos aturan pemilik (6,30 ms). Cek sesi diterima pemilik, bukan lolos resmi. Lihat di bawah |
 | WCAG otomatis 0 pelanggaran | Terbukti di mode terang dan gelap. Alur keyboard diuji untuk login, membuat Kelas, ganti password, reset, dan mengeluarkan mahasiswa; impor dan tambah manual belum |
 | Satu backup dipulihkan dengan jumlah baris sama | Terbukti sekali di lingkungan uji. Saat itu tabel Kelas dan Pendaftaran masih kosong, dan jadwal mingguannya belum pernah berjalan sendiri |
 | Tagihan Rp0 | Belum bisa dibuktikan sebelum produksi berjalan |
@@ -177,7 +177,7 @@ Ditulis 2026-12-30, saat run `lms-fondasi` ditutup. Bagian di atas adalah rencan
 **Yang berbeda dari rencana:**
 
 - **Gerbang CPU.** Aturannya menjadi 500 request per operasi, dan request yang tidak tercatat dihitung paling lambat. Skripnya menjawab "tidak ada putusan", karena analytics Cloudflare kehilangan sekitar 1,2% baris. Dari yang tercatat, p99 login 6,76 ms dan cek sesi 6,57 ms, dan pemilik menerimanya.
-- **CPU login belum diukur ulang.** Sesudah pengukuran itu, login yang berhasil memakai 4 query database, sebelumnya 3.
+- **CPU login diukur ulang** pada 2026-12-30, karena login yang berhasil sekarang memakai 4 query database, sebelumnya 3. Aturan pemilik ditetapkan sebelum ada angka: 500 login, minimal 95% tercatat, p99 dari yang tercatat maksimal 8 ms. Hasilnya lolos: semua dijawab benar, 481 tercatat, p99 6,30 ms, dan 2 di atas 8 ms.
 - **CPU impor.** Impor dikirim 10 mahasiswa per tahap. Dari 100 tahap, 99 tercatat dan 2 di atas 8 ms, tanpa Error 1102. Pemilik menerimanya.
 - **Penguncian akun** dipasang di luar Better Auth, dan hanya endpoint yang diizinkan yang terbuka.
 - **Backup** memakai Cron Trigger yang memulai Workflow, karena jadwal bawaan Workflow butuh paket berbayar. Setelah pemulihan, tabel sesi dikosongkan, jadi semua orang login ulang.

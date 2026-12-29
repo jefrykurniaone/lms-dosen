@@ -90,6 +90,18 @@ On `FAIL` the run stops. The owner gets the figures and a proposal for making th
 
 ## Results
 
+### 2026-12-30, test environment: sign-in passed the rule of the owner
+
+Sign-in had gained a fourth database query since the first measurement, so it was measured again, at commit e081b59. Before any figure was known, the owner set the rule for this run: 500 sign-ins, all answered as expected, none stopped for its CPU time, at least 95% recorded, and a p99 of the **recorded** ones of at most 8 ms. The session check was not measured.
+
+| Operation | Answered   | Recorded    | p50 of the recorded | p99 of the recorded | Recorded above 8 ms | Slowest recorded |
+| --------- | ---------- | ----------- | ------------------- | ------------------- | ------------------- | ---------------- |
+| Sign-in   | 500 of 500 | 481 (96.2%) | 3.25 ms             | 6.30 ms             | 2                   | 17.04 ms         |
+
+The sign-ins went out in two windows, because the computer ran out of memory and stopped the script after 471 of them: 23:20 to 23:44 and 23:47 to 23:49 UTC on 2026-12-29. No CPU figure had been read when the other 29 were sent, and all 500 were judged together. The CPU time of the 19 unrecorded sign-ins is unknown.
+
+`scripts/measure-cpu.ts` still applies its own, stricter rule, which counts an unrecorded request as the slowest. By that rule this run has no verdict.
+
 ### 2026-12-29, test environment: accepted by the owner
 
 The script answered `NO VERDICT`. All 1,000 requests got the expected answer, but the analytics recorded only 494 of the 500 of each operation, and the rule allows 5 lost rows.
