@@ -2,7 +2,7 @@
 
 A web app for one lecturer to share course materials, manage assignments, and publish grades to the students of each class.
 
-Status: the application shell and the quality checks are in place. Sign-in and classes come next.
+Status: the application shell, the quality checks and the lecturer sign-in are in place. Classes come next.
 
 ## Stack
 
@@ -18,10 +18,15 @@ You need Node.js 26 or newer.
 
 ```bash
 npm ci
+```
+
+Before the first start, set `SERVER_SECRET` in `.dev.vars` and apply the migrations to the local database. [Local database](docs/lecturer-account.md#local-database) gives the commands, and how to create the lecturer account. Then:
+
+```bash
 npm run dev
 ```
 
-The app opens on http://localhost:5173 with a local database, so no Cloudflare account is needed. Local secrets go into `.dev.vars`; copy `.dev.vars.example` to start.
+The app opens on http://localhost:5173 with a local database, so no Cloudflare account is needed.
 
 ## Checks
 

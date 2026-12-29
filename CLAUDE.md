@@ -48,10 +48,18 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - The browser calls the API with `apiRequest` from `#lib/api-client.ts`. It throws `ApiRequestError` with `code`, `status` and `fields`; no answer is `network_error`, and an answer that is not JSON is `unexpected_response`.
 - SvelteKit rejects a cross-site POST, PUT, PATCH or DELETE without a JSON `content-type` before any hook runs. Tests send `content-type: application/json` on those methods.
 
+## Sign-in and secrets
+
+- `requireSession(request.headers)` from `#lib/server/auth.ts` returns the signed-in user or throws 401 `unauthenticated`. It checks neither `role` nor `mustChangePassword`.
+- Never read `accounts.password` or mount `auth.handler`, because a password may only be checked after `login-attempts.ts` has recorded the attempt. Check one with `checkPassword` and hash a new one with `storedPasswordHash`, both from `auth.ts`.
+- `SERVER_SECRET` needs at least 32 characters, or every API address answers 500 `server_misconfigured`. Server code reads it through `serverSecret()` from `auth.ts`.
+- A local server takes it from `.dev.vars` (copy `.dev.vars.example`, never commit it). `npm run dev` reads that file once, at start, through Node's env file: restart after a change. A value already set in the shell wins.
+- A secret starting with `insecure-test-only-` is public and works only in the test builds, which set their own.
+
 ## Database
 
 - `getDb()` in `src/lib/server/db/client.ts` returns Drizzle on the `DB` binding. Bindings are declared in `cloudflare.config.ts` and typed by `npm run sync`; read them from `cloudflare:workers`.
-- Migrations live in `drizzle/`. Vitest applies them when the folder exists. A local server needs `cf d1 migrations apply <local id from cloudflare.config.ts> --dir drizzle --local`, with `--persist-to .cloudflare/state-e2e` inside the `preview:e2e` script for browser tests.
+- Migrations live in `drizzle/`. After changing `src/lib/server/db/schema.ts`, make one with `npx drizzle-kit generate --name <name>`. Vitest applies them when the folder exists. A local server needs `cf d1 migrations apply <local id from cloudflare.config.ts> --dir drizzle --local`, with `--persist-to .cloudflare/state-e2e` inside the `preview:e2e` script for browser tests.
 - Never run `cf d1` without `--local`, or `cf deploy`, unless the owner asked for it: both reach the real Cloudflare account.
 
 ## Tests
@@ -59,6 +67,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - Test behaviour through the public interface, beside the source: `<name>.test.ts`. Files named `+*` belong to routes, so a route test is `<route>.test.ts` in the same folder.
 - Call an endpoint with `exports.default!.fetch('https://lms.example/api/...')` and read D1 through `env.DB`, both from `cloudflare:workers`.
 - `test/setup.ts` empties every binding and reapplies the migrations before each test.
+- `test/setup.ts` also exports `send`, `signIn`, `issueLink`, `createLecturer`, `count`, `everyStoredValue` and sample values such as `ORIGIN` and `SAMPLE_KEY`. A new table goes into its `TABLES`, which `everyStoredValue` reads.
 - Browser tests live in `e2e/*.spec.ts`. They share one D1 in `.cloudflare/state-e2e`, which is recreated on every run.
 - Call `expectAccessible(page)` from `e2e/axe.ts` for every screen and open dialog. It checks WCAG 2.2 AA in light and dark mode.
 
