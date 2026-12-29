@@ -7,6 +7,8 @@ The app runs as one Cloudflare Worker with one D1 database, twice:
 | Test        | `uji`      | `lms-dosen-uji`        | `D1_DATABASE_ID_UJI`      | The owner, by hand          |
 | Production  | `produksi` | `lms-dosen`            | `D1_DATABASE_ID_PRODUKSI` | GitHub Actions, from `main` |
 
+A second Worker, in `workers/backup`, copies each database to R2 every week. `npm run build:backup` builds it and `npm run deploy:backup` deploys that build; to deploy, give both `-- --mode uji` or `-- --mode produksi`, and set `CLOUDFLARE_ACCOUNT_ID` for the build. Setting it up and restoring are in [backup-restore.md](backup-restore.md).
+
 The database ids come from the environment, so none is in this public repository. A build in `uji` or `produksi` stops when its variable is missing or is not a UUID. A mode that is not one of these two, and not one of the local modes, stops the build as well.
 
 Deploying takes two commands, because `cf deploy --mode` refuses to build a SvelteKit project:
@@ -144,6 +146,8 @@ A variable is not masked, so the database id appears in the logs of the workflow
 ### What the workflow does
 
 `.github/workflows/deploy.yml` starts when the `CI` workflow has succeeded for a push to `main`. It checks out the commit that CI checked, builds mode `produksi`, applies the new migrations and deploys. It stops before changing anything when the variable is missing or the build fails, and it does not deploy when a migration fails. One deploy runs at a time and is never cancelled.
+
+After the app is deployed, a second job, **Deploy the backup Worker**, builds and deploys the backup Worker. When that job fails, the app stays deployed and the run is red. Its first deploy is by hand, as in [backup-restore.md](backup-restore.md#set-up-once-for-each-environment).
 
 Running the `CI` workflow of an older commit of `main` again also deploys that older commit.
 
