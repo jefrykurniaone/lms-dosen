@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, exists, sql, type SQL } from 'drizzle-orm';
-import { ApiError, apiErrorForStatus } from '#lib/server/api-error.ts';
+import { ApiError, apiErrorForStatus, HTTP_STATUS } from '#lib/server/api-error.ts';
 import { requireSession, type SessionUser } from '#lib/server/auth.ts';
 import { getDb } from '#lib/server/db/client.ts';
 import {
@@ -21,8 +21,6 @@ export type SectionView = {
 };
 
 export type SectionAccess = { user: SessionUser; section: SectionView };
-
-const FORBIDDEN = 403;
 
 const SECTION_VIEW = {
 	id: sections.id,
@@ -51,7 +49,7 @@ const MAY_OPEN: Record<UserRole, (userId: string) => SQL> = {
 
 export function sectionNotFound(): ApiError {
 	return new ApiError({
-		status: 404,
+		status: HTTP_STATUS.NOT_FOUND,
 		code: 'section_not_found',
 		message: 'Section does not exist or is not open to this account'
 	});
@@ -75,7 +73,7 @@ function sectionsOpenTo(user: SessionUser, condition?: SQL) {
 }
 
 function assertLecturer(user: SessionUser): void {
-	if (user.role !== 'lecturer') throw apiErrorForStatus(FORBIDDEN);
+	if (user.role !== 'lecturer') throw apiErrorForStatus(HTTP_STATUS.FORBIDDEN);
 }
 
 export async function requireLecturer(headers: Headers): Promise<SessionUser> {

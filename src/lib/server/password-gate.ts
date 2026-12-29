@@ -1,5 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { ApiError } from '#lib/server/api-error.ts';
+import { ApiError, HTTP_STATUS } from '#lib/server/api-error.ts';
 import { lookUpSession } from '#lib/server/auth.ts';
 
 type GatedRequest = Pick<RequestEvent, 'request' | 'route' | 'params'>;
@@ -23,7 +23,7 @@ export async function assertPasswordChanged(event: GatedRequest): Promise<void> 
 	const { user } = await lookUpSession(event.request.headers);
 	if (user?.mustChangePassword) {
 		throw new ApiError({
-			status: 403,
+			status: HTTP_STATUS.FORBIDDEN,
 			code: 'password_change_required',
 			message: 'The password must be changed before anything else is allowed'
 		});

@@ -20,10 +20,12 @@ async function violations(page: Page): Promise<string[]> {
 }
 
 export async function expectAccessible(page: Page) {
-	const wasDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+	const isInitiallyDark = await page.evaluate(() =>
+		document.documentElement.classList.contains('dark')
+	);
 	for (const isDark of [false, true]) {
 		await useMode(page, isDark);
 		expect(await violations(page), isDark ? 'dark mode' : 'light mode').toEqual([]);
 	}
-	await useMode(page, wasDark);
+	await useMode(page, isInitiallyDark);
 }
