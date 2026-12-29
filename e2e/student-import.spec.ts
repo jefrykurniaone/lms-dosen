@@ -5,6 +5,7 @@ import { readSheet } from 'read-excel-file/node';
 import writeExcelFile from 'write-excel-file/node';
 import { cfArguments, issueLecturerLink, type LinkTarget } from '../scripts/lecturer-link.ts';
 import { expectAccessible } from './axe.ts';
+import { openHeader, useLanguage } from './header.ts';
 
 const TARGET: LinkTarget = { kind: 'local', persistTo: '.cloudflare/state-e2e' };
 const LECTURER_PASSWORD = 'Kopi-Tubruk-2026';
@@ -175,7 +176,7 @@ test('a file with broken rows is imported, then one student is added', async ({
 	await expect(page.getByText('4 mahasiswa')).toBeVisible();
 	await expectAccessible(page);
 	await signIn(page, '00010001', password);
-	await expect(page.getByRole('banner')).toContainText('Nama Di Akun');
+	await expect(await openHeader(page)).toContainText('Nama Di Akun');
 });
 
 test('40 students survive a lost answer, and one signs in', async ({ page, baseURL }) => {
@@ -204,7 +205,7 @@ test('40 students survive a lost answer, and one signs in', async ({ page, baseU
 	expect(new Set(passwords).size).toBe(CLASS_SIZE);
 	expect(passwords.every((password) => GENERATED_PASSWORD.test(password))).toBe(true);
 	await signIn(page, String(first?.[0]), String(first?.[2]));
-	await expect(page.getByRole('banner')).toContainText('Mahasiswa Contoh 1');
+	await expect(await openHeader(page)).toContainText('Mahasiswa Contoh 1');
 });
 
 test('the password list warns before it is lost, and is then gone', async ({ page, baseURL }) => {
@@ -283,10 +284,9 @@ test('the screens fit the narrowest width in both languages', async ({ page, bas
 	const texts = [
 		{ language: 'Bahasa Indonesia', open: 'Impor dari Excel', file: 'File Excel' },
 		{ language: 'English', open: 'Import from Excel', file: 'Excel file' }
-	];
+	] as const;
 	for (const { language, open, file } of texts) {
-		const toggle = page.getByRole('button', { name: language });
-		if (await toggle.isVisible()) await toggle.click();
+		await useLanguage(page, language);
 		await page.getByRole('button', { name: open }).click();
 		const dialog = page.getByRole('dialog');
 		await dialog.getByLabel(file).setInputFiles(FIXTURE);

@@ -11,6 +11,7 @@
 	"session_unavailable": "Server tidak bisa dihubungi. Muat ulang halaman ini.",
 	"sign_out": "Keluar",
 	"sign_out_failed": "Gagal keluar. Coba lagi.",
+	"header_menu": "Menu akun",
 	"failure_network": "Tidak ada sambungan ke server. Periksa internet Anda, lalu coba lagi.",
 	"failure_unexpected": "Terjadi kesalahan. Coba lagi beberapa saat lagi.",
 	"login_title": "Masuk | LMS",

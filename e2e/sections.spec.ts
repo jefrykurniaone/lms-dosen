@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cfArguments, issueLecturerLink, type LinkTarget } from '../scripts/lecturer-link.ts';
 import { expectAccessible } from './axe.ts';
+import { useLanguage } from './header.ts';
 
 const TARGET: LinkTarget = { kind: 'local', persistTo: '.cloudflare/state-e2e' };
 const PASSWORD = 'Kopi-Tubruk-2026';
@@ -283,9 +284,8 @@ test('the screens fit the narrowest width in both languages', async ({ page, bas
 	await page.setViewportSize({ width: NARROWEST_WIDTH, height: 640 });
 	const contentWidth = () => page.evaluate(() => document.documentElement.scrollWidth);
 	const sectionId = await openCatalog(page, baseURL);
-	for (const language of ['Bahasa Indonesia', 'English']) {
-		const toggle = page.getByRole('button', { name: language });
-		if (await toggle.isVisible()) await toggle.click();
+	for (const language of ['Bahasa Indonesia', 'English'] as const) {
+		await useLanguage(page, language);
 		for (const path of ['/catalog', `/sections/${sectionId}`, '/']) {
 			await page.goto(path);
 			await expect(page.getByRole('main')).toContainText('Logika');

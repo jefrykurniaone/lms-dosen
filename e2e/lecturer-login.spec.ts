@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { issueLecturerLink } from '../scripts/lecturer-link.ts';
 import { expectAccessible } from './axe.ts';
+import { closeHeader, expectInHeader, headerToggle, openHeader } from './header.ts';
 
 const USERNAME = 'dosen.contoh';
 const NAME = 'Dosen Contoh';
@@ -55,7 +56,7 @@ async function signIn(page: Page, password = PASSWORD) {
 
 async function expectSignedIn(page: Page) {
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(HOME_HEADING);
-	await expect(page.getByRole('banner')).toContainText(NAME);
+	await expectInHeader(page, NAME);
 }
 
 async function createLecturer(page: Page, baseURL: string | undefined) {
@@ -169,11 +170,13 @@ test('a session survives a reload and ends with Keluar', async ({ page, context,
 	await page.goto('/login');
 	await expect(page).toHaveURL(/\/$/);
 
-	await page.getByRole('button', { name: 'Keluar' }).focus();
+	const controls = await openHeader(page);
+	await controls.getByRole('button', { name: 'Keluar' }).focus();
 	await page.keyboard.press('Enter');
 
 	await expect(page).toHaveURL(/\/login$/);
 	await expect(page.getByRole('button', { name: 'Keluar' })).toHaveCount(0);
+	await expect(headerToggle(page)).toHaveCount(0);
 	expect(await context.cookies()).toEqual([]);
 	await page.goto('/');
 	await expect(page).toHaveURL(/\/login$/);
@@ -276,7 +279,10 @@ test('the screens fit the narrowest width, and the skip link keeps its padding',
 	expect(await contentWidth()).toBe(NARROWEST_WIDTH);
 
 	await signIn(page);
-	await expect(page.getByRole('button', { name: 'Keluar' })).toBeVisible();
+	const header = await openHeader(page);
+	await expect(header.getByRole('button', { name: 'Keluar' })).toBeVisible();
+	expect(await contentWidth()).toBe(NARROWEST_WIDTH);
+	await closeHeader(page);
 	expect(await contentWidth()).toBe(NARROWEST_WIDTH);
 
 	const skipLink = page.getByRole('link', { name: 'Langsung ke isi' });

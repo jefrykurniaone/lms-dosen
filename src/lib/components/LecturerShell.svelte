@@ -1,5 +1,5 @@
 <script lang="ts">
-	import MenuIcon from '@lucide/svelte/icons/menu';
+	import PanelLeftIcon from '@lucide/svelte/icons/panel-left';
 	import { setContext, type Snippet } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { apiRequest } from '#lib/api-client.ts';
@@ -58,7 +58,7 @@
 					<Sheet.Trigger>
 						{#snippet child({ props })}
 							<Button {...props} variant="outline" class="xl:hidden">
-								<MenuIcon aria-hidden="true" />
+								<PanelLeftIcon aria-hidden="true" />
 								{m.nav_sections()}
 							</Button>
 						{/snippet}

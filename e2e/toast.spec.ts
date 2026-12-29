@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './axe.ts';
+import { openHeader } from './header.ts';
 
 const SESSION_API = '**/api/auth/get-session';
 const SIGN_OUT_PATH = '/api/auth/sign-out';
@@ -33,7 +34,8 @@ async function showHomeWithFailingSignOut(page: Page) {
 }
 
 async function pressSignOut(page: Page) {
-	const button = page.getByRole('button', { name: 'Keluar' });
+	const header = await openHeader(page);
+	const button = header.getByRole('button', { name: 'Keluar' });
 	await expect(button).toHaveAttribute('aria-disabled', 'false');
 	await button.focus();
 	await expect(button).toBeFocused();

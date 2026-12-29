@@ -83,6 +83,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - For signed-in accounts and Kelas data, `test/setup.ts` has `createAccount`, `createRecord`, `createSampleSection` and `enroll`.
 - Browser tests live in `e2e/*.spec.ts`. They share one D1 in `.cloudflare/state-e2e`, which is recreated on every run.
 - Call `expectAccessible(page)` from `e2e/axe.ts` for every screen and open dialog. It checks WCAG 2.2 AA in light and dark mode.
+- Below 768 px a signed-in header keeps its account controls, language and mode in a burger panel: reach them with the helpers in `e2e/header.ts`, never with `isVisible()` on the control itself.
 
 ## Screens
 

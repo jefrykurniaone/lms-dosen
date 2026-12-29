@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
@@ -11,9 +11,11 @@
 		type SessionState
 	} from '#lib/auth-client.ts';
 	import AccountMenu from '#lib/components/AccountMenu.svelte';
+	import HeaderMenu from '#lib/components/HeaderMenu.svelte';
 	import LocaleToggle from '#lib/components/LocaleToggle.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import { Toaster } from '#lib/components/ui/sonner/index.ts';
+	import { IsMobile } from '#lib/hooks/is-mobile.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import '../app.css';
@@ -25,6 +27,10 @@
 
 	const session = $state<SessionState>({ user: null });
 	let isSessionKnown = $state(false);
+	let isMenuOpen = $state(false);
+	let content = $state<HTMLElement>();
+
+	const phone = new IsMobile();
 
 	const isHeldBack = $derived(
 		session.user?.mustChangePassword === true && page.route.id !== '/password'
@@ -48,6 +54,16 @@
 		if (isHeldBack) void goto(resolve('/password'), { replace: true });
 	});
 
+	$effect(() => {
+		if (!phone.current) isMenuOpen = false;
+	});
+
+	afterNavigate(() => {
+		if (!isMenuOpen) return;
+		isMenuOpen = false;
+		if (!session.user) content?.focus();
+	});
+
 	void loadSession();
 </script>
 
@@ -63,16 +79,20 @@
 		<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
 			<a href={resolve('/')} class="rounded-md px-1 py-1 text-lg font-bold">{m.app_name()}</a>
 			<div class="flex min-w-0 flex-wrap items-center justify-end gap-1">
-				{#if session.user}
-					<AccountMenu name={session.user.name} />
+				{#if session.user && phone.current}
+					<HeaderMenu name={session.user.name} bind:isOpen={isMenuOpen} />
+				{:else}
+					{#if session.user}
+						<AccountMenu name={session.user.name} />
+					{/if}
+					<LocaleToggle />
+					<ThemeToggle />
 				{/if}
-				<LocaleToggle />
-				<ThemeToggle />
 			</div>
 		</div>
 	</header>
 
-	<main id="content" tabindex="-1" class="flex flex-1 flex-col outline-none">
+	<main bind:this={content} id="content" tabindex="-1" class="flex flex-1 flex-col outline-none">
 		{#if isSessionKnown && !isHeldBack}
 			{@render children()}
 		{:else}
@@ -83,4 +103,6 @@
 	</main>
 </div>
 
-<Toaster />
+<div class={['contents', isMenuOpen && 'pointer-events-auto']}>
+	<Toaster />
+</div>
