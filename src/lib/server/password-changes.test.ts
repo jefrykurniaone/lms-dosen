@@ -39,6 +39,15 @@ function account() {
 	).first();
 }
 
+async function everythingAbout({ id }: TestAccount) {
+	const rows = await env.DB.batch([
+		env.DB.prepare('select * from users where id = ?').bind(id),
+		env.DB.prepare('select * from accounts where user_id = ?').bind(id),
+		env.DB.prepare('select * from sessions where user_id = ?').bind(id)
+	]);
+	return rows.map(({ results }) => results);
+}
+
 beforeEach(async () => {
 	student = await createAccount(STUDENT_NUMBER, 'student');
 	await env.DB.prepare('update users set must_change_password = 1').run();
@@ -63,6 +72,25 @@ describe('POST /api/password-changes', () => {
 		expect(await signedInAs(cookieOf(response))).toMatchObject({ mustChangePassword: false });
 		expect((await signIn(SAMPLE_KEY, STUDENT_NUMBER)).status).toBe(401);
 		expect((await signIn(NEW_KEY, STUDENT_NUMBER)).status).toBe(200);
+	});
+
+	it('changes nothing about any other account', async () => {
+		const classmate = await createAccount('00012346', 'student');
+		const lecturer = await createAccount('dosen.satu', 'lecturer');
+		await env.DB.prepare(
+			'update users set must_change_password = 1, failed_login_attempts = 3, locked_until = 4000000000000 where id <> ?'
+		)
+			.bind(student.id)
+			.run();
+		const others = () => Promise.all([classmate, lecturer].map(everythingAbout));
+		const before = await others();
+		expect(before.flat().map((rows) => rows.length)).toEqual([1, 1, 1, 1, 1, 1]);
+
+		expect((await change(CHANGE)).status).toBe(200);
+
+		expect(await others()).toEqual(before);
+		expect(await signedInAs(classmate.cookie)).toMatchObject({ mustChangePassword: true });
+		expect(await signedInAs(lecturer.cookie)).toMatchObject({ mustChangePassword: true });
 	});
 
 	it('works again later, for an account without the flag', async () => {

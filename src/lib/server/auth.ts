@@ -4,11 +4,15 @@ import { createAuthEndpoint } from 'better-auth/api';
 import { deleteSessionCookie, setSessionCookie } from 'better-auth/cookies';
 import { betterAuth } from 'better-auth/minimal';
 import { username as usernamePlugin } from 'better-auth/plugins/username';
-import { eq } from 'drizzle-orm';
+import { and, eq, not } from 'drizzle-orm';
 import { ApiError } from '#lib/server/api-error.ts';
 import { getDb } from '#lib/server/db/client.ts';
 import { accounts, sessions, users, verifications, type UserRole } from '#lib/server/db/schema.ts';
-import { attemptPassword, type VerifiedUser } from '#lib/server/login-attempts.ts';
+import {
+	attemptPassword,
+	isCurrentPasswordHash,
+	type VerifiedUser
+} from '#lib/server/login-attempts.ts';
 import { hashPasswordKey, verifyPasswordKey } from '#lib/server/password-hash.ts';
 import { isValidUsername, normalizeUsername } from '#lib/username.ts';
 
@@ -19,6 +23,8 @@ export type SessionUser = {
 	role: UserRole;
 	mustChangePassword: boolean;
 };
+
+type OpenedSession = { user: SessionUser; cookies: string[] };
 
 type SessionLookup = { user: SessionUser | null; cookies: string[] };
 
@@ -67,7 +73,7 @@ const verifiedSessions = {
 				const user = ctx.body;
 				const session = await ctx.context.internalAdapter.createSession(user.id);
 				await setSessionCookie(ctx, { session, user });
-				return ctx.json({ userId: user.id });
+				return ctx.json({ sessionId: session.id });
 			}
 		),
 		endVerifiedSession: createAuthEndpoint(
@@ -162,28 +168,41 @@ export function checkPassword(username: string, passwordKey: string): Promise<Ve
 	});
 }
 
-export async function signIn(
-	username: string,
-	passwordKey: string
-): Promise<{ user: SessionUser; cookies: string[] }> {
+export async function signIn(username: string, passwordKey: string): Promise<OpenedSession> {
 	const user = await checkPassword(username, passwordKey);
-	if (!user) {
+	const session = user && (await openSession(user, await storedPasswordHash(passwordKey)));
+	if (!session) {
 		throw new ApiError({
 			status: 401,
 			code: 'invalid_credentials',
 			message: 'Username or password is incorrect, or the account is locked'
 		});
 	}
-	return openSession(user);
+	return session;
+}
+
+async function endOutdatedSession(
+	sessionId: string,
+	userId: string,
+	passwordHash: string
+): Promise<boolean> {
+	const isOutdated = not(isCurrentPasswordHash(userId, passwordHash));
+	const ended = await getDb()
+		.delete(sessions)
+		.where(and(eq(sessions.id, sessionId), isOutdated))
+		.returning({ id: sessions.id });
+	return ended.length > 0;
 }
 
 export async function openSession(
-	user: VerifiedUser
-): Promise<{ user: SessionUser; cookies: string[] }> {
-	const { headers } = await getAuth().api.createVerifiedSession({
+	user: VerifiedUser,
+	verifiedHash: string
+): Promise<OpenedSession | null> {
+	const { headers, response } = await getAuth().api.createVerifiedSession({
 		body: user,
 		returnHeaders: true
 	});
+	if (await endOutdatedSession(response.sessionId, user.id, verifiedHash)) return null;
 	return { user: toSessionUser(user), cookies: headers.getSetCookie() };
 }
 

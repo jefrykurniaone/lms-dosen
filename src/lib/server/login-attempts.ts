@@ -1,6 +1,6 @@
-import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, exists, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/client.ts';
-import { users } from '#lib/server/db/schema.ts';
+import { accounts, users } from '#lib/server/db/schema.ts';
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCK_DURATION_MS = 15 * 60 * 1000;
@@ -71,6 +71,20 @@ export async function attemptPassword({
 
 	await forgiveAttempts(attempt.user.id, attempt.attemptNumber);
 	return attempt.user;
+}
+
+export function isCurrentPasswordHash(userId: string, passwordHash: string): SQL {
+	const isCredentialWithHash = and(
+		eq(accounts.userId, userId),
+		eq(accounts.providerId, CREDENTIAL_PROVIDER),
+		eq(accounts.password, passwordHash)
+	);
+	return exists(
+		getDb()
+			.select({ found: sql`1` })
+			.from(accounts)
+			.where(isCredentialWithHash)
+	);
 }
 
 export async function clearLoginLock(userId: string): Promise<void> {
