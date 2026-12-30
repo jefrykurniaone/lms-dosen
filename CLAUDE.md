@@ -97,6 +97,8 @@ PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   
 - A D1 `batch` fails for `db.run(sql...)` or `db.all(sql...)` with parameters: use query builder statements.
 - A join inside a D1 `batch` answers shifted columns when two tables share a column name, such as `materials.id` and `files.id`: read such a list outside the `batch`.
 - On a screen, `FileUpload.svelte` uploads one file and `FileLink.svelte` shows one. A stored file that is not saved is deleted with `discardUpload` from `#lib/file-upload.ts`.
+- A form with a `FileUpload` binds `hasProblem`, true while the last choice was refused or failed to upload. While it is true, saving sends nothing and moves focus to that upload.
+- The groups of an assignment live under `/api/sections/{sectionId}/assignments/{assignmentId}`: `groups`, `group-memberships/{studentId}` and `group-copies`, for the lecturer only. A change there carries its conditions in the `where` of the write: the assignment is a group assignment of the Kelas, the student is actively enrolled, and a deleted group has no submission.
 - A browser test that leaves materials or assignments calls `clearCoursework()` from `e2e/classroom.ts` in `afterEach`, because a Kelas with either cannot be deleted.
 
 ## Tests
