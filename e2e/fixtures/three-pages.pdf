@@ -1,0 +1,105 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /OpenAction << /S /JavaScript /JS (app.alert\('Skrip contoh di dalam PDF'\);) >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Rotate 0 /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 792 >>
+stream
+0.85 0.9 1 rg 48 722 499 64 re f 0 0 0 rg
+BT /F1 24 Tf 64 746 Td 38 TL
+(Halaman pertama) Tj T*
+ET
+BT /F1 14 Tf 64 672 Td 22 TL
+(Baris 1: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 2: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 3: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 4: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 5: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 6: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 7: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 8: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 9: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 10: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 11: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 12: catatan contoh tentang lapisan tanah.) Tj T*
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Rotate 0 /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 790 >>
+stream
+0.85 0.9 1 rg 48 722 499 64 re f 0 0 0 rg
+BT /F1 24 Tf 64 746 Td 38 TL
+(Halaman kedua) Tj T*
+ET
+BT /F1 14 Tf 64 672 Td 22 TL
+(Baris 1: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 2: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 3: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 4: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 5: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 6: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 7: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 8: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 9: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 10: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 11: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 12: catatan contoh tentang lapisan tanah.) Tj T*
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Rotate 90 /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 791 >>
+stream
+0.85 0.9 1 rg 48 722 499 64 re f 0 0 0 rg
+BT /F1 24 Tf 64 746 Td 38 TL
+(Halaman ketiga) Tj T*
+ET
+BT /F1 14 Tf 64 672 Td 22 TL
+(Baris 1: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 2: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 3: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 4: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 5: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 6: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 7: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 8: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 9: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 10: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 11: catatan contoh tentang lapisan tanah.) Tj T*
+(Baris 12: catatan contoh tentang lapisan tanah.) Tj T*
+ET
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000139 00000 n 
+0000000208 00000 n 
+0000000305 00000 n 
+0000000441 00000 n 
+0000001284 00000 n 
+0000001420 00000 n 
+0000002261 00000 n 
+0000002398 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+3240
+%%EOF
