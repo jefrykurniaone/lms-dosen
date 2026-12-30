@@ -17,7 +17,8 @@
 	let { children }: Readonly<{ children: Snippet }> = $props();
 
 	const PAGE_LINK =
-		'-mb-px flex min-h-10 items-center border-b-2 border-transparent px-2.5 text-muted-foreground hover:text-foreground focus-visible:-outline-offset-2 aria-[current=page]:border-brand aria-[current=page]:font-medium aria-[current=page]:text-foreground';
+		'-mb-px flex min-h-10 items-center border-b-2 border-transparent px-2.5 text-muted-foreground hover:text-foreground focus-visible:-outline-offset-2 aria-[current]:border-brand aria-[current]:font-medium aria-[current]:text-foreground';
+	const VIEWER_ROUTE = '/sections/[sectionId]/files/[fileId]';
 	const MATERIALS_ENTRY = {
 		route: '/sections/[sectionId]',
 		label: () => m.materials_heading()
@@ -38,13 +39,23 @@
 	const STUDENT_MENU = [MATERIALS_ENTRY, ASSIGNMENTS_ENTRY];
 
 	const session = getSessionState();
-	const opened = $state<OpenedSection>({
-		section: null,
-		get label() {
-			return this.section ? labelOf(this.section) : '';
-		}
-	});
+	const sectionId = $derived(String(page.params.sectionId));
+	const userId = $derived(session.user?.id);
+	let shown = $state<SectionView | null>(null);
 	let status = $state<Status>('loading');
+	let latestLoad = 0;
+
+	const opened: OpenedSection = {
+		get section() {
+			return shown;
+		},
+		set section(next) {
+			if (!next || next.id === sectionId) shown = next;
+		},
+		get label() {
+			return shown ? labelOf(shown) : '';
+		}
+	};
 
 	const menu = $derived(session.user?.role === 'lecturer' ? LECTURER_MENU : STUDENT_MENU);
 	const isAnswered = $derived(status === 'ready' || status === 'missing');
@@ -66,27 +77,36 @@
 		return code === 'section_not_found' ? 'missing' : 'failed';
 	}
 
-	async function load(sectionId: string) {
-		const isCurrent = () => page.params.sectionId === sectionId;
-		opened.section = null;
+	function currentOf(route: string): 'page' | 'true' | undefined {
+		if (page.route.id === route) return 'page';
+		const isSubpage = route === ASSIGNMENTS_ENTRY.route && page.route.id?.startsWith(`${route}/`);
+		return isSubpage ? 'true' : undefined;
+	}
+
+	async function load(requested: string) {
+		const turn = ++latestLoad;
+		shown = null;
 		status = 'loading';
 		try {
-			const { section } = await apiRequest<{ section: SectionView }>(`/api/sections/${sectionId}`);
-			if (!isCurrent()) return;
-			opened.section = section;
+			const { section } = await apiRequest<{ section: SectionView }>(`/api/sections/${requested}`);
+			if (turn !== latestLoad) return;
+			shown = section;
 			status = 'ready';
 		} catch (error) {
-			if (isCurrent()) status = statusFor(error);
+			if (turn === latestLoad) status = statusFor(error);
 		}
 	}
 
 	function retry() {
-		void load(String(page.params.sectionId));
+		void load(sectionId);
 	}
 
+	$effect.pre(() => {
+		if (userId) void load(sectionId);
+	});
+
 	$effect(() => {
-		if (session.user) void load(String(page.params.sectionId));
-		else void goto(resolve('/login'), { replace: true });
+		if (!userId) void goto(resolve('/login'), { replace: true });
 	});
 </script>
 
@@ -123,7 +143,7 @@
 		{#each menu as entry (entry.route)}
 			<a
 				href={resolve(entry.route, { sectionId })}
-				aria-current={page.route.id === entry.route ? 'page' : undefined}
+				aria-current={currentOf(entry.route)}
 				class={PAGE_LINK}
 			>
 				{entry.label()}
@@ -159,7 +179,7 @@
 		{@render body()}
 	</LecturerShell>
 {:else if session.user}
-	<StudentShell {heading}>
+	<StudentShell {heading} isWide={page.route.id === VIEWER_ROUTE}>
 		{#if opened.section}
 			{@render pages(opened.section.id)}
 		{/if}
