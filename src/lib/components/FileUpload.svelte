@@ -25,6 +25,7 @@
 		error?: string;
 		file?: FileView | null;
 		isUploading?: boolean;
+		hasProblem?: boolean;
 		onchosen?: (name: string) => void;
 	};
 
@@ -36,6 +37,7 @@
 		error = '',
 		file = $bindable(null),
 		isUploading = $bindable(false),
+		hasProblem = $bindable(false),
 		onchosen
 	}: Readonly<Props> = $props();
 
@@ -55,9 +57,10 @@
 		if (chosen && (isUploading || problem)) return { name: chosen.name, sizeBytes: chosen.size };
 		return null;
 	});
-	const describedBy = $derived(
-		[`${id}-hint`, problem ? `${id}-problem` : '', shownError ? `${id}-error` : ''].join(' ').trim()
-	);
+	const describedBy = $derived.by(() => {
+		const refusal = problem ? `${id}-unsaved ${id}-problem` : '';
+		return [`${id}-hint`, refusal, shownError ? `${id}-error` : ''].join(' ').trim();
+	});
 
 	const PROBLEMS: Record<UploadProblem, () => string> = {
 		name_required: () => m.files_problem_name_required(),
@@ -76,6 +79,11 @@
 		section_missing: () => m.section_missing_description(),
 		unexpected: () => m.failure_unexpected()
 	};
+
+	function setProblem(next: UploadProblem | null) {
+		problem = next;
+		hasProblem = next !== null;
+	}
 
 	function focusChooser() {
 		document.getElementById(id)?.focus();
@@ -98,7 +106,7 @@
 
 	async function upload(picked: File) {
 		focusChooser();
-		problem = null;
+		setProblem(null);
 		percent = 0;
 		isUploading = true;
 		announcement = m.files_progress({ name: picked.name });
@@ -114,7 +122,7 @@
 			if (task !== current) return;
 			settle();
 			announcement = '';
-			problem = uploadProblemOf(cause);
+			setProblem(uploadProblemOf(cause));
 		}
 	}
 
@@ -122,8 +130,9 @@
 		dropStored();
 		chosen = picked;
 		announcement = '';
-		problem = chosenFileProblem(picked, maximumBytes);
-		if (problem) return;
+		const refused = chosenFileProblem(picked, maximumBytes);
+		setProblem(refused);
+		if (refused) return;
 		onchosen?.(picked.name);
 		void upload(picked);
 	}
@@ -137,6 +146,7 @@
 	function reset(message: string) {
 		focusChooser();
 		chosen = null;
+		setProblem(null);
 		announcement = message;
 	}
 
@@ -185,6 +195,9 @@
 			<p id="{id}-problem" class="text-destructive">{PROBLEMS[problem]()}</p>
 		{/if}
 	</div>
+	{#if problem}
+		<p id="{id}-unsaved">{m.files_not_saved()}</p>
+	{/if}
 	{#if shownError}
 		<p id="{id}-error" class="text-destructive">{shownError}</p>
 	{/if}
@@ -204,7 +217,7 @@
 		{#if problem && chosen && isWorthRetrying(problem)}
 			<Button variant="outline" onclick={() => chosen && upload(chosen)}>{m.action_retry()}</Button>
 		{/if}
-		{#if file}
+		{#if file || problem}
 			<Button variant="ghost" onclick={remove}>{m.files_remove()}</Button>
 		{/if}
 	</div>

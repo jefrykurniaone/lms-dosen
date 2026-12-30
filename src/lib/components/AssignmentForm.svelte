@@ -5,16 +5,14 @@
 	import { resolve } from '$app/paths';
 	import { apiRequest, ApiRequestError } from '#lib/api-client.ts';
 	import { failureCode } from '#lib/auth-client.ts';
-	import FileUpload from '#lib/components/FileUpload.svelte';
+	import AssignmentAttachments from '#lib/components/AssignmentAttachments.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import { Textarea } from '#lib/components/ui/textarea/index.ts';
-	import { ATTACHMENTS_PER_ASSIGNMENT, MAXIMUM_FILE_BYTES } from '#lib/file-rules.ts';
-	import { formatFileSize } from '#lib/file-size.ts';
+	import { ATTACHMENTS_PER_ASSIGNMENT } from '#lib/file-rules.ts';
 	import { discardUpload, MAXIMUM_TITLE_LENGTH } from '#lib/file-upload.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { AssignmentView } from '#lib/server/assignments.ts';
 	import type { AssignmentKind } from '#lib/server/db/coursework-schema.ts';
 	import type { FileView } from '#lib/server/file-store.ts';
@@ -22,7 +20,7 @@
 
 	type Props = { sectionId: string; assignment?: AssignmentView };
 	type Field = 'title' | 'instructions' | 'kind' | 'dueAt' | 'attachmentFileIds';
-	type Slot = { file: FileView | null; isUploading: boolean };
+	type Slot = { file: FileView | null; isUploading: boolean; hasProblem: boolean };
 	type Answer = { assignment: AssignmentView };
 
 	let { sectionId, assignment }: Readonly<Props> = $props();
@@ -56,21 +54,21 @@
 	let due = $state(saved ? wibMinuteOf(new Date(saved.dueAt)) : '');
 	let kept = $state(saved?.attachments ?? []);
 	let slots = $state<Slot[]>(
-		Array.from({ length: ATTACHMENTS_PER_ASSIGNMENT }, () => ({ file: null, isUploading: false }))
+		Array.from({ length: ATTACHMENTS_PER_ASSIGNMENT }, () => ({
+			file: null,
+			isUploading: false,
+			hasProblem: false
+		}))
 	);
 	let problems = $state<Partial<Record<string, string>>>({});
 	let failure = $state('');
-	let announcement = $state('');
 	let isPending = $state(false);
 	let isGone = false;
 
 	const uploadingSlot = $derived(slots.findIndex((slot) => slot.isUploading));
 	const isUploading = $derived(uploadingSlot >= 0);
 	const problemSlot = $derived(Math.max(0, uploadingSlot));
-	const shownSlots = $derived.by(() => {
-		const lastBusy = slots.findLastIndex((slot) => slot.file !== null || slot.isUploading);
-		return slots.slice(0, Math.min(ATTACHMENTS_PER_ASSIGNMENT - kept.length, lastBusy + 2));
-	});
+	const failedSlot = $derived(slots.findIndex((slot) => slot.hasProblem));
 
 	function messageOf(field: Field): string {
 		const code = problems[field];
@@ -95,13 +93,6 @@
 			attachmentFileIds: `attachment-${problemSlot}`
 		};
 		document.getElementById(`${id}-${suffixes[field] ?? field}`)?.focus();
-	}
-
-	async function removeKept({ id: fileId, name }: FileView) {
-		kept = kept.filter((file) => file.id !== fileId);
-		announcement = m.assignments_attachment_removed({ name });
-		await tick();
-		document.getElementById(`${id}-attachment-0`)?.focus();
 	}
 
 	function discardUploads() {
@@ -172,9 +163,10 @@
 		problems = {
 			title: title.trim() === '' ? 'required' : undefined,
 			dueAt: due === '' ? 'required' : undefined,
-			attachmentFileIds: isUploading ? 'uploading' : undefined
+			attachmentFileIds: isUploading && failedSlot < 0 ? 'uploading' : undefined
 		};
 		if (FIELDS.some((field) => problems[field])) return void focusProblem();
+		if (failedSlot >= 0) return document.getElementById(`${id}-attachment-${failedSlot}`)?.focus();
 		void save();
 	}
 
@@ -242,41 +234,14 @@
 		<p id="{id}-dueAt-hint" class="text-muted-foreground">{m.assignments_due_hint()}</p>
 		{@render problem('dueAt')}
 	</div>
-	<fieldset class="flex min-w-0 flex-col gap-3">
-		<legend class="mb-2 text-sm leading-none font-medium">
-			{m.assignments_attachments_heading()}
-		</legend>
-		<p class="text-muted-foreground">
-			{m.assignments_attachments_hint({ maximum: ATTACHMENTS_PER_ASSIGNMENT })}
-		</p>
-		{#each kept as file (file.id)}
-			<div class="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
-				<p class="min-w-0 flex-1 basis-40 wrap-anywhere">
-					<span class="font-medium">{file.name}</span>
-					<span class="text-muted-foreground">{formatFileSize(file.sizeBytes, getLocale())}</span>
-				</p>
-				<Button
-					variant="ghost"
-					aria-label={m.action_delete_item({ name: file.name })}
-					onclick={() => removeKept(file)}
-				>
-					{m.action_delete()}
-				</Button>
-			</div>
-		{/each}
-		{#each shownSlots as slot, index (index)}
-			<FileUpload
-				id="{id}-attachment-{index}"
-				{sectionId}
-				label={m.assignments_attachment_label({ number: kept.length + index + 1 })}
-				maximumBytes={MAXIMUM_FILE_BYTES.lecturer}
-				error={index === problemSlot ? messageOf('attachmentFileIds') : ''}
-				bind:file={slot.file}
-				bind:isUploading={slot.isUploading}
-			/>
-		{/each}
-		<p role="status" class="sr-only">{announcement}</p>
-	</fieldset>
+	<AssignmentAttachments
+		{id}
+		{sectionId}
+		bind:kept
+		bind:slots
+		error={messageOf('attachmentFileIds')}
+		errorSlot={problemSlot}
+	/>
 	<div role="alert" class="empty:hidden">
 		{#if failure}
 			<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{failure}</p>
