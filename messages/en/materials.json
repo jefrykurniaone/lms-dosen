@@ -2,5 +2,16 @@
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"materials_heading": "Materials",
 	"materials_empty": "No materials yet.",
-	"materials_title": "Materials of {name} | LMS"
+	"materials_title": "Materials of {name} | LMS",
+	"materials_add": "Add material",
+	"materials_add_description": "Upload one file and give it a title. Students of this class see it right away.",
+	"materials_file_label": "Material file",
+	"materials_name_label": "Title",
+	"materials_file_required": "Choose a file first.",
+	"materials_wait_upload": "Wait until the upload is done.",
+	"materials_name_required": "Enter a title.",
+	"materials_save": "Save material",
+	"materials_saved": "Material {title} saved.",
+	"materials_file_gone": "This file is already in use or has been removed. Check the materials list, then choose a file again if needed.",
+	"materials_failed": "The materials could not be loaded."
 }

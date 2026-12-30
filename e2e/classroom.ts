@@ -22,6 +22,25 @@ const SAMPLE_SECTION_NAME = '1A';
 const SUFFIX_LENGTH = 8;
 const STUDENT_NUMBER_DIGITS = 11;
 const CONFLICT = 409;
+const COURSEWORK_TABLES = [
+	'submission_items',
+	'submissions',
+	'assignment_group_members',
+	'assignment_groups',
+	'assignment_attachments',
+	'assignments',
+	'materials',
+	'file_upload_counts',
+	'files'
+];
+
+function runSql(statements: { sql: string; params: string[] }[]): void {
+	execFileSync('node_modules/.bin/cf', cfArguments(TARGET, statements), { stdio: 'pipe' });
+}
+
+export function clearCoursework(): void {
+	runSql(COURSEWORK_TABLES.map((table) => ({ sql: `delete from ${table}`, params: [] })));
+}
 
 function originOf(): string {
 	return new URL(String(test.info().project.use.baseURL)).origin;
@@ -93,8 +112,7 @@ export async function addSampleStudent(page: Page, sectionId: string): Promise<S
 	const batch = { importId: randomUUID(), batchNumber: 0, students };
 	await post(page, `sections/${sectionId}/enrollments`, batch);
 	const sql = 'update users set must_change_password = 0 where username = ?';
-	const statements = [{ sql, params: [studentNumber] }];
-	execFileSync('node_modules/.bin/cf', cfArguments(TARGET, statements), { stdio: 'pipe' });
+	runSql([{ sql, params: [studentNumber] }]);
 	return { studentNumber, name };
 }
 
