@@ -1,6 +1,6 @@
 # Deploy
 
-The app runs as one Cloudflare Worker with one D1 database, twice:
+The app runs as one Cloudflare Worker with one D1 database and one [R2 bucket for files](#file-buckets), twice:
 
 | Environment | Mode       | Worker and D1 database | Database id variable      | Deployed by                 |
 | ----------- | ---------- | ---------------------- | ------------------------- | --------------------------- |
@@ -29,6 +29,28 @@ Always give both `--prebuilt` and `--mode`. `cf deploy` alone builds the default
 - Run `npm ci` with the Node.js version in `.nvmrc`.
 - Sign in with `npx cf auth login`. When the login can reach more than one account, set `CLOUDFLARE_ACCOUNT_ID`.
 - The account needs a `workers.dev` subdomain (dashboard, **Workers & Pages**). Each Worker is then served at `https://<Worker name>.<subdomain>.workers.dev`.
+
+## File buckets
+
+Each environment keeps its files in its own private R2 bucket: `lms-dosen-files-uji` for the test environment and `lms-dosen-files` for production. These are not the buckets of the [backup Worker](backup-restore.md).
+
+Create each bucket by hand, in Asia-Pacific, **before the first deploy that uses it**, also for an environment that already runs:
+
+```bash
+npx cf r2 buckets create --name lms-dosen-files-uji --location-hint apac
+npx cf r2 buckets create --name lms-dosen-files --location-hint apac
+```
+
+A deploy creates a missing bucket by itself, but with no location, and a location can be chosen only when a bucket is first created.
+
+Check the location of each bucket. The command prints the bucket as JSON. Expect `apac` in `location`, in small or capital letters:
+
+```bash
+npx cf r2 buckets get lms-dosen-files-uji
+npx cf r2 buckets get lms-dosen-files
+```
+
+A location hint is a request. If the location differs, stop before the deploy. Deleting the bucket and creating it again does not help, because [R2 keeps the first location of a bucket name](https://developers.cloudflare.com/r2/reference/data-location/#location-hints).
 
 ## The server secret
 
@@ -86,7 +108,7 @@ Run these in one shell, from the repository root.
    npx cf d1 migrations apply "$D1_DATABASE_ID_UJI" --dir drizzle
    ```
 
-4. Make the secret and the secrets file (see above), then deploy for the first time:
+4. Create the file bucket and check its location ([File buckets](#file-buckets)). Make the secret and the secrets file (see above), then deploy for the first time:
 
    ```bash
    npx cf deploy --prebuilt --mode uji --secrets-file "$secrets_file"
@@ -112,7 +134,7 @@ Run these in one shell, from the repository root.
 7. Sign in from a phone and from a laptop.
 8. Measure the CPU time: [cpu-gate.md](cpu-gate.md).
 
-A later deploy of the test environment is step 3 followed by `npx cf deploy --prebuilt --mode uji`.
+A later deploy of the test environment is step 3 followed by `npx cf deploy --prebuilt --mode uji`. Nothing stops a deploy by hand when the file bucket is missing, so create it first.
 
 ## Production
 
@@ -129,7 +151,7 @@ npx cf deploy --prebuilt --mode produksi --secrets-file "$secrets_file"
 rm "$secrets_file"
 ```
 
-Make the secrets file first, as above, with a new secret and not the one of the test environment. Then check `/api/health` and the region, and create the lecturer account, as in the test environment.
+Before these commands, create the bucket `lms-dosen-files` and check its location ([File buckets](#file-buckets)), and make the secrets file, as above, with a new secret and not the one of the test environment. Then check `/api/health` and the region, and create the lecturer account, as in the test environment.
 
 ### Settings in GitHub
 
@@ -145,7 +167,9 @@ A variable is not masked, so the database id appears in the logs of the workflow
 
 ### What the workflow does
 
-`.github/workflows/deploy.yml` starts when the `CI` workflow has succeeded for a push to `main`, so a red quality gate or a new advisory of level high or critical in `npm audit` also holds back the deploy. It checks out the commit that CI checked, builds mode `produksi`, applies the new migrations and deploys. It stops before changing anything when the variable is missing or the build fails, and it does not deploy when a migration fails. One deploy runs at a time and is never cancelled.
+`.github/workflows/deploy.yml` starts when the `CI` workflow has succeeded for a push to `main`, so a red quality gate or a new advisory of level high or critical in `npm audit` also holds back the deploy. It checks out the commit that CI checked, checks that the bucket `lms-dosen-files` exists, builds mode `produksi`, applies the new migrations and deploys. It stops before changing anything when the variable is missing, the bucket cannot be read or the build fails, and it does not deploy when a migration fails. One deploy runs at a time and is never cancelled.
+
+When the run stops at the step **Require the file bucket**, create the bucket ([File buckets](#file-buckets)) and then run the workflow again (**Re-run failed jobs**). If the bucket exists already, read the error above the message: the token or the account id may be wrong.
 
 After the app is deployed, a second job, **Deploy the backup Worker**, builds and deploys the backup Worker. When that job fails, the app stays deployed and the run is red. Its first deploy is by hand, as in [backup-restore.md](backup-restore.md#set-up-once-for-each-environment).
 
@@ -179,3 +203,7 @@ Checked against the help and the code of `cf`, and with dry runs, but not yet ag
 - That the permissions of the workflow token are enough for the migrations and the deploy.
 - A run of the workflow. GitHub starts it only once the file is on `main`.
 - The rollback and restore commands.
+- The `cf r2 buckets create` and `cf r2 buckets get` commands. Their options were read in the code of `cf`, and the `location` field in the [API reference](https://developers.cloudflare.com/api/resources/r2/subresources/buckets/methods/get/).
+- That the bucket check of the workflow fails for a missing bucket and passes for an existing one, with the workflow token.
+- That a deploy creates a missing bucket with no location. This was read in the code of `cf` 1.4.0.
+- The new jobs of the `CI` workflow. They run for the first time on a pull request.
