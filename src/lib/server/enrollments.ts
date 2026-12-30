@@ -130,7 +130,7 @@ export function readEnrollmentBatch(body: unknown): EnrollmentBatch {
 	const numbers = entries.map((student) => studentNumberOf(asRecord(student).studentNumber));
 	const studentFields = [
 		...numberProblems(numbers, (index) => `${STUDENTS_FIELD}.${index}.studentNumber`),
-		...entries.flatMap(studentProblems)
+		...entries.flatMap((student, index) => studentProblems(student, index))
 	];
 	if (studentFields.length > 0) throw validationFailed(studentFields);
 	return {

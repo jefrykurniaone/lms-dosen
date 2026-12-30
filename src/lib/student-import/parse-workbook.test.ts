@@ -27,6 +27,8 @@ describe('a student number', () => {
 		['text typed as such', { value: '00012345', type: String, format: '@' }, '00012345'],
 		['a zero-padded number', numberCell(12345, '00000000'), '00012345'],
 		['padding with literals', numberCell(12345, '[$-421]"No "0000\\-0000;-0'), '00012345'],
+		['padding inside an unclosed quote', numberCell(12345, '0"00000000'), '12345'],
+		['padding inside an unclosed bracket', numberCell(12345, '0[00000000'), '12345'],
 		['padding shorter than the number', numberCell(12345, '000'), '12345'],
 		['a number that already lost its zeros', numberCell(12345), '12345'],
 		['a number with separators', numberCell(12345, '#,##0.00'), '12345'],
