@@ -1,3 +1,6 @@
 {
-	"$schema": "https://inlang.com/schema/inlang-message-format"
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"storage_warning_title": "Peringatan ruang file",
+	"storage_warning_usage": "{used} GB dari {limit} GB sudah terpakai.",
+	"storage_warning_advice": "Unggahan baru ditolak saat ruang penuh. Menghapus materi atau tugas lama mengembalikan ruang."
 }
