@@ -2,5 +2,16 @@
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"materials_heading": "Materi",
 	"materials_empty": "Belum ada materi.",
-	"materials_title": "Materi {name} | LMS"
+	"materials_title": "Materi {name} | LMS",
+	"materials_add": "Tambah materi",
+	"materials_add_description": "Unggah satu file dan beri judul. Mahasiswa Kelas ini langsung bisa melihatnya.",
+	"materials_file_label": "File materi",
+	"materials_name_label": "Judul",
+	"materials_file_required": "Pilih file dulu.",
+	"materials_wait_upload": "Tunggu sampai unggahan selesai.",
+	"materials_name_required": "Isi judul.",
+	"materials_save": "Simpan materi",
+	"materials_saved": "Materi {title} tersimpan.",
+	"materials_file_gone": "File ini sudah dipakai atau sudah dihapus. Periksa daftar materi, lalu pilih file lagi bila perlu.",
+	"materials_failed": "Daftar materi gagal dimuat."
 }

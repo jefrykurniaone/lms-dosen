@@ -76,6 +76,24 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - Never run `cf d1` without `--local`, `cf deploy` or `npm run deploy:backup`, unless the owner asked for it: all reach the real Cloudflare account.
 - `violationOf(error)` from `#lib/server/catalog.ts` answers `unique`, `foreign_key` or `null` for a failed Drizzle query.
 
+## Files and materials
+
+```
+POST   /api/sections/{sectionId}/files?name=<name>   body = the file   -> 201 { "file": { "id", "name", "format", "sizeBytes" } }
+GET    /api/sections/{sectionId}/files/{fileId}                        -> 200, the file
+DELETE /api/sections/{sectionId}/files/{fileId}                        -> 204, only the uploader's own file that nothing uses
+GET    /api/sections/{sectionId}/materials                             -> 200 { "materials": [{ "id", "title", "createdAt", "file" }] }
+POST   /api/sections/{sectionId}/materials           { "title", "fileId" }   -> 201 { "material" }
+```
+
+- A file is opened through one address only, `GET /api/sections/{sectionId}/files/{fileId}`, where `openFile` in `#lib/server/file-access.ts` decides from what uses the file. Never serve an R2 object from anywhere else. A new kind of use gets its condition there.
+- A file is `reserved` while it uploads, `stored` once checked, `attached` while something uses it, then `deleting`. Code outside the upload service uses and releases files only through `#lib/server/file-store.ts`.
+- To use files, run one Drizzle `batch`: your own insert with `areAllAttachable(ids, userId)` in its `where`, then `attachFiles(ids, userId)`. A file that is missing, of another account or already used writes nothing: answer 422 `validation_failed` on its field, code `unavailable`.
+- To release files, run `releaseFiles(ids | subquery, condition?)` in the `batch` before the statement that deletes the references, then `purgeFiles(ids)` after the `batch`. It deletes the R2 object first and the row second, so recorded space is never smaller than the bucket, and it never throws. A `stored` or `reserved` file older than 24 hours is removed by a later upload.
+- A D1 `batch` fails for `db.run(sql...)` or `db.all(sql...)` with parameters: use query builder statements.
+- On a screen, `FileUpload.svelte` uploads one file and `FileLink.svelte` shows one. A stored file that is not saved is deleted with `discardUpload` from `#lib/file-upload.ts`.
+- A browser test that leaves materials or assignments calls `clearCoursework()` from `e2e/classroom.ts` in `afterEach`, because a Kelas with either cannot be deleted.
+
 ## Tests
 
 - A module that Vitest runs imports Paraglide messages as types only.
