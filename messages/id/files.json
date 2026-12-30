@@ -10,6 +10,7 @@
 	"files_cancelled": "Unggahan dibatalkan.",
 	"files_remove": "Hapus file",
 	"files_removed": "File dihapus.",
+	"files_not_saved": "File ini tidak ikut tersimpan. Coba lagi, pilih file lain, atau hapus pilihannya.",
 	"files_details": "{format}, {size}",
 	"files_download": "Unduh",
 	"files_download_named": "Unduh {name}",

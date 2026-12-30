@@ -34,6 +34,7 @@
 	let isOpen = $state(true);
 	let isPending = $state(false);
 	let isUploading = $state(false);
+	let hasProblem = $state(false);
 	let hasSubmitted = $state(false);
 	let isGone = false;
 	let failure = $state('');
@@ -93,7 +94,7 @@
 		if (isPending) return;
 		hasSubmitted = true;
 		failure = '';
-		if (isUploading) return document.getElementById(`${id}-file`)?.focus();
+		if (isUploading || hasProblem) return document.getElementById(`${id}-file`)?.focus();
 		if (title.trim() === '') return document.getElementById(`${id}-title`)?.focus();
 		void save();
 	}
@@ -132,6 +133,7 @@
 			error={fileError}
 			bind:file
 			bind:isUploading
+			bind:hasProblem
 		/>
 		<div role="alert" class="empty:hidden">
 			{#if failure}

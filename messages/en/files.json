@@ -10,6 +10,7 @@
 	"files_cancelled": "Upload cancelled.",
 	"files_remove": "Remove file",
 	"files_removed": "File removed.",
+	"files_not_saved": "This file will not be saved. Try again, choose another file, or remove your choice.",
 	"files_details": "{format}, {size}",
 	"files_download": "Download",
 	"files_download_named": "Download {name}",
