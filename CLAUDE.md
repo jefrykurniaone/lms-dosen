@@ -85,6 +85,9 @@ GET    /api/sections/{sectionId}/files/{fileId}                        -> 200, t
 DELETE /api/sections/{sectionId}/files/{fileId}                        -> 204, only the uploader's own file that nothing uses
 GET    /api/sections/{sectionId}/materials                             -> 200 { "materials": [{ "id", "title", "createdAt", "file" }] }
 POST   /api/sections/{sectionId}/materials           { "title", "fileId" }   -> 201 { "material" }
+PATCH  /api/sections/{sectionId}/materials/{materialId}   { "title"?, "fileId"? }   -> 200 { "material" }
+DELETE /api/sections/{sectionId}/materials/{materialId}                -> 204, its file is deleted too
+PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   -> 200 { "materials" }, or 409 when the ids are not exactly those of the Kelas
 ```
 
 - A file is opened through one address only, `GET /api/sections/{sectionId}/files/{fileId}`, where `openFile` in `#lib/server/file-access.ts` decides from what uses the file. Never serve an R2 object from anywhere else. A new kind of use gets its condition there.
@@ -92,6 +95,7 @@ POST   /api/sections/{sectionId}/materials           { "title", "fileId" }   -> 
 - To use files, run one Drizzle `batch`: your own insert with `areAllAttachable(ids, userId)` in its `where`, then `attachFiles(ids, userId)`. A file that is missing, of another account or already used writes nothing: answer 422 `validation_failed` on its field, code `unavailable`.
 - To release files, run `releaseFiles(ids | subquery, condition?)` in the `batch` before the statement that deletes the references, then `purgeFiles(ids)` after the `batch`. It deletes the R2 object first and the row second, so recorded space is never smaller than the bucket, and it never throws. A `stored` or `reserved` file older than 24 hours is removed by a later upload.
 - A D1 `batch` fails for `db.run(sql...)` or `db.all(sql...)` with parameters: use query builder statements.
+- A join inside a D1 `batch` answers shifted columns when two tables share a column name, such as `materials.id` and `files.id`: read such a list outside the `batch`.
 - On a screen, `FileUpload.svelte` uploads one file and `FileLink.svelte` shows one. A stored file that is not saved is deleted with `discardUpload` from `#lib/file-upload.ts`.
 - A browser test that leaves materials or assignments calls `clearCoursework()` from `e2e/classroom.ts` in `afterEach`, because a Kelas with either cannot be deleted.
 
