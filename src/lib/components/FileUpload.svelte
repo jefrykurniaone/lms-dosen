@@ -48,6 +48,7 @@
 	let announcement = $state('');
 	let task: UploadTask | null = null;
 
+	const shownError = $derived(problem ? '' : error);
 	const maximumSize = $derived(formatFileSize(maximumBytes, getLocale()));
 	const shown = $derived.by(() => {
 		if (file) return { name: file.name, sizeBytes: file.sizeBytes };
@@ -55,7 +56,7 @@
 		return null;
 	});
 	const describedBy = $derived(
-		[`${id}-hint`, problem ? `${id}-problem` : '', error ? `${id}-error` : ''].join(' ').trim()
+		[`${id}-hint`, problem ? `${id}-problem` : '', shownError ? `${id}-error` : ''].join(' ').trim()
 	);
 
 	const PROBLEMS: Record<UploadProblem, () => string> = {
@@ -160,7 +161,7 @@
 			value={percent}
 			max="100"
 			aria-label={m.files_progress({ name })}
-			class="h-2 min-w-0 flex-1 basis-40 accent-brand"
+			class="h-2 min-w-0 flex-1 basis-40 appearance-none overflow-hidden rounded-full border-0 bg-muted [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-brand"
 		></progress>
 		<span class="tabular-nums">{m.files_percent({ percent })}</span>
 		<Button id="{id}-cancel" variant="outline" onclick={cancel}>{m.files_cancel_upload()}</Button>
@@ -184,8 +185,8 @@
 			<p id="{id}-problem" class="text-destructive">{PROBLEMS[problem]()}</p>
 		{/if}
 	</div>
-	{#if error}
-		<p id="{id}-error" class="text-destructive">{error}</p>
+	{#if shownError}
+		<p id="{id}-error" class="text-destructive">{shownError}</p>
 	{/if}
 	<input bind:this={input} type="file" accept={ACCEPTED} onchange={pick} hidden />
 	<div class="flex flex-wrap gap-2">

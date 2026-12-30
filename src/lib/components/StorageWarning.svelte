@@ -33,7 +33,7 @@
 	{#key page.url.pathname}
 		{#await readStorage() then storage}
 			{#if storage && storage.usedBytes >= storage.warningBytes}
-				<div class="mx-4 mt-4 flex items-start gap-3 rounded-md border border-destructive p-3">
+				<div class="mx-4 my-4 flex items-start gap-3 rounded-md border border-destructive p-3">
 					<TriangleAlertIcon class="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
 					<div class="min-w-0 wrap-anywhere">
 						<p class="font-semibold text-destructive">{m.storage_warning_title()}</p>

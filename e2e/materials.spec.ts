@@ -197,6 +197,11 @@ test('the browser refuses a file before it sends anything', async ({ page }) => 
 	let sent = 0;
 	await page.route(UPLOADS, (route) => ((sent += 1), route.abort()));
 	const problem = dialog.getByRole('alert').first();
+	const missing = dialog.getByText('Pilih file dulu.');
+	const chooser = dialog.getByRole('button', { name: 'Pilih file' });
+	await dialog.getByRole('button', { name: 'Simpan materi' }).click();
+	await expect(missing).toBeVisible();
+	await expect(chooser).toHaveAccessibleDescription(/Pilih file dulu\./);
 
 	await chooseFile(page, dialog, { ...pdf(1000), name: 'catatan.zip' });
 	await expect(problem).toHaveText(/Jenis file ini tidak bisa diunggah/);
@@ -206,8 +211,10 @@ test('the browser refuses a file before it sends anything', async ({ page }) => 
 	await expect(problem).toHaveText('File ini kosong. Pilih file lain.');
 	await expect(dialog.getByRole('button', { name: 'Coba lagi' })).toHaveCount(0);
 	await dialog.getByRole('button', { name: 'Simpan materi' }).click();
-	await expect(dialog.getByText('Pilih file dulu.')).toBeVisible();
-	await expect(dialog.getByRole('button', { name: 'Pilih file' })).toBeFocused();
+	await expect(chooser).toBeFocused();
+	await expect(problem).toHaveText('File ini kosong. Pilih file lain.');
+	await expect(missing).toHaveCount(0);
+	await expect(chooser).toHaveAccessibleDescription(/File ini kosong\. Pilih file lain\.$/);
 	await expectAccessible(page);
 	expect(sent).toBe(0);
 });
