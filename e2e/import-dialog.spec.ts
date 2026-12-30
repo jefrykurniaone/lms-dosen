@@ -261,12 +261,12 @@ test('counted messages use the singular for one in English', async () => {
 	}
 });
 
-test('the preview is accessible at every width in both modes', async ({ page, baseURL }) => {
-	await openStudents(page, baseURL);
-	const longName = 'Mahasiswa Contoh Dengan Nama Karangan '.repeat(3).trim();
-	const students = await classFile(['00012345', longName], ['12 350', NAME]);
-	for (const size of [NARROW, PHONE, WIDE]) {
+for (const size of [NARROW, PHONE, WIDE]) {
+	test(`the preview is accessible at ${size.width} px in both modes`, async ({ page, baseURL }) => {
 		await page.setViewportSize(size);
+		await openStudents(page, baseURL);
+		const longName = 'Mahasiswa Contoh Dengan Nama Karangan '.repeat(3).trim();
+		const students = await classFile(['00012345', longName], ['12 350', NAME]);
 		for (const file of [FIXTURE, students]) {
 			const dialog = await openImport(page, file);
 			await expect(dialog.getByRole('table', { name: 'Pratinjau' })).toBeVisible();
@@ -278,5 +278,5 @@ test('the preview is accessible at every width in both modes', async ({ page, ba
 			await page.keyboard.press('Escape');
 			await expect(dialog).toHaveCount(0);
 		}
-	}
-});
+	});
+}
