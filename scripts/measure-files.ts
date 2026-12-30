@@ -22,7 +22,8 @@ import {
 	WINDOW_MARGIN_MS
 } from './measure-cpu.ts';
 
-const FILE_BYTES = MAXIMUM_FILE_BYTES.lecturer;
+const MAXIMUM_MEGABYTES = MAXIMUM_FILE_BYTES.lecturer / BYTES_PER_MB;
+const WHOLE_NUMBER = /^\d+$/;
 const FILE_TIMEOUT_MS = 5 * MINUTE_MS;
 const ASSUMED_BITS_PER_SECOND = 10 * BYTES_PER_MB;
 const BITS_PER_BYTE = 8;
@@ -47,7 +48,8 @@ const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 const USAGE = `Measures the CPU time of file upload and download on a deployed Worker.
   MEASURE_PASSWORD=... CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... \\
     node scripts/measure-files.ts --origin https://<address> --worker <name> \\
-    --username <lecturer username> --section <section id>`;
+    --username <lecturer username> --section <section id>
+  --megabytes <n>  Size of every file, 1 to ${MAXIMUM_MEGABYTES}, ${MAXIMUM_MEGABYTES} when left out`;
 
 type Settings = ReturnType<typeof readSettings>;
 type Run = { origin: string; sectionUrl: string; cookie: string; file: Uint8Array<ArrayBuffer> };
@@ -60,7 +62,8 @@ function readArguments(argv: string[]) {
 				origin: { type: 'string' },
 				worker: { type: 'string' },
 				username: { type: 'string' },
-				section: { type: 'string' }
+				section: { type: 'string' },
+				megabytes: { type: 'string', default: String(MAXIMUM_MEGABYTES) }
 			}
 		}).values;
 	} catch (error) {
@@ -68,28 +71,37 @@ function readArguments(argv: string[]) {
 	}
 }
 
+function fileBytesOf(value: string): number {
+	const megabytes = WHOLE_NUMBER.test(value) ? Number(value) : 0;
+	if (megabytes < 1 || megabytes > MAXIMUM_MEGABYTES) {
+		throw new UsageError(`--megabytes must be a whole number from 1 to ${MAXIMUM_MEGABYTES}`);
+	}
+	return megabytes * BYTES_PER_MB;
+}
+
 export function readSettings(argv: string[], env: NodeJS.ProcessEnv) {
 	const values = readArguments(argv);
 	const target = readTarget(values);
 	const sectionId = values.section ?? '';
 	if (!SECTION_ID.test(sectionId)) throw new UsageError('--section must be a section id');
-	return { ...target, sectionId, ...readAccess(values.worker, env) };
+	const fileBytes = fileBytesOf(values.megabytes);
+	return { ...target, sectionId, fileBytes, ...readAccess(values.worker, env) };
 }
 
-function estimate(): string {
-	const gigabytes = (FILE_REQUESTS * FILE_BYTES) / BYTES_PER_GB;
-	const transferMs = ((FILE_BYTES * BITS_PER_BYTE) / ASSUMED_BITS_PER_SECOND) * SECOND_MS;
+function estimate(fileBytes: number): string {
+	const gigabytes = (FILE_REQUESTS * fileBytes) / BYTES_PER_GB;
+	const transferMs = ((fileBytes * BITS_PER_BYTE) / ASSUMED_BITS_PER_SECOND) * SECOND_MS;
 	const eachMs = Math.max(REQUEST_INTERVAL_MS, transferMs);
 	const sending = Math.ceil((OPERATION_COUNT * FILE_REQUESTS * eachMs) / MINUTE_MS);
 	const waiting = Math.ceil(waitingMsOf(OPERATION_COUNT) / MINUTE_MS);
 	return [
-		`${FILE_REQUESTS} uploads and ${FILE_REQUESTS} downloads of ${FILE_BYTES} bytes: about ${gigabytes} GB up and ${gigabytes} GB down.`,
+		`${FILE_REQUESTS} uploads and ${FILE_REQUESTS} downloads of ${fileBytes} bytes: about ${gigabytes} GB up and ${gigabytes} GB down.`,
 		`At ${ASSUMED_BITS_PER_SECOND / BYTES_PER_MB} Mbit/s each way, sending takes about ${sending} minutes, and the window and analytics waits add at most ${waiting}. A slower connection takes longer.`
 	].join('\n');
 }
 
-function sampleFile(): Uint8Array<ArrayBuffer> {
-	const file = randomFillSync(new Uint8Array(FILE_BYTES));
+function sampleFile(fileBytes: number): Uint8Array<ArrayBuffer> {
+	const file = randomFillSync(new Uint8Array(fileBytes));
 	file.set(new TextEncoder().encode(PDF_HEADER));
 	return file;
 }
@@ -109,7 +121,7 @@ async function openRun(settings: Settings): Promise<Run> {
 	const materials = await guardedFetch(`${sectionUrl}/materials`, { headers: { cookie } });
 	if (materials.status !== OK) throw await unexpected('The material list', materials);
 	await materials.arrayBuffer();
-	return { origin, sectionUrl, cookie, file: sampleFile() };
+	return { origin, sectionUrl, cookie, file: sampleFile(settings.fileBytes) };
 }
 
 async function uploadFile(run: Run, stored: Set<string>): Promise<void> {
@@ -122,17 +134,17 @@ async function uploadFile(run: Run, stored: Set<string>): Promise<void> {
 	if (response.status !== CREATED) throw await unexpected('An upload', response);
 	const answer = await response.json<{ file: { id: string; sizeBytes: number } }>();
 	stored.add(answer.file.id);
-	if (answer.file.sizeBytes !== FILE_BYTES) {
+	if (answer.file.sizeBytes !== file.length) {
 		throw new Error(`An upload was stored with ${answer.file.sizeBytes} bytes`);
 	}
 }
 
-async function downloadFile({ cookie }: Run, url: string): Promise<void> {
+async function downloadFile({ cookie, file }: Run, url: string): Promise<void> {
 	const response = await guardedFetch(url, { headers: { cookie } }, FILE_TIMEOUT_MS);
 	if (response.status !== OK) throw await unexpected('A download', response);
 	let received = 0;
 	for await (const chunk of response.body ?? []) received += (chunk as Uint8Array).byteLength;
-	if (received !== FILE_BYTES) throw new Error(`A download ended after ${received} bytes`);
+	if (received !== file.length) throw new Error(`A download ended after ${received} bytes`);
 }
 
 function isTimeout(error: unknown): boolean {
@@ -220,6 +232,8 @@ async function sendFiles(run: Run, stored: Set<string>): Promise<FileSent[]> {
 }
 
 async function judgeAll(settings: Settings, results: FileSent[]): Promise<boolean> {
+	const { fileBytes } = settings;
+	console.log(`File size: ${fileBytes / BYTES_PER_MB} MB (${fileBytes} bytes)`);
 	const verdicts: Verdict[] = results.length < OPERATION_COUNT ? [NO_VERDICT] : [];
 	for (const result of results) {
 		const judgement = judgeFiles(result, await waitForAnalytics(settings, result));
@@ -239,7 +253,7 @@ export async function measureFiles(
 	settings: Settings,
 	stored = new Set<string>()
 ): Promise<boolean> {
-	console.log(estimate());
+	console.log(estimate(settings.fileBytes));
 	const run = await openRun(settings);
 	let results: FileSent[];
 	try {
