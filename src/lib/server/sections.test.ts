@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
 	count,
 	createAccount,
+	createFileRow,
 	createRecord,
 	enroll,
+	insertRow,
 	send,
+	type Row,
 	type TestAccount
 } from '../../../test/setup.ts';
 
@@ -212,6 +215,22 @@ describe('PATCH and DELETE /api/sections/:id', () => {
 		expect((await call('DELETE', `/api/sections/${emptyId}`)).status).toBe(204);
 		expect((await call('GET', `/api/sections/${emptyId}`)).status).toBe(404);
 		const refused = await call('DELETE', `/api/sections/${usedId}`);
+		expect(refused.status).toBe(409);
+		expect(await refused.json()).toMatchObject({ error: { code: 'in_use' } });
+		expect(await count('sections')).toBe(1);
+	});
+
+	it.each(['materials', 'assignments'])('keep a section that has %s', async (table) => {
+		const id = await createdId();
+		const row = { id: MISSING_ID, section_id: id, title: 'Modul', created_at: 0, updated_at: 0 };
+		const parts: Record<string, Row> = {
+			materials: { position: 0, file_id: await createFileRow(lecturer) },
+			assignments: { instructions: '', kind: 'group', due_at: 0 }
+		};
+		await insertRow(table, { ...row, ...parts[table] });
+
+		const refused = await call('DELETE', `/api/sections/${id}`);
+
 		expect(refused.status).toBe(409);
 		expect(await refused.json()).toMatchObject({ error: { code: 'in_use' } });
 		expect(await count('sections')).toBe(1);
