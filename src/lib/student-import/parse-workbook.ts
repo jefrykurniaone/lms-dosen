@@ -41,7 +41,7 @@ const PROBLEM_TEXTS: Record<WorkbookProblem, (m: Messages) => string> = {
 	no_rows: (m) => m.import_no_rows(),
 	too_many_rows: (m) => m.import_too_many_rows(FILE_LIMITS)
 };
-const FORMAT_LITERALS = /"[^"]*"|\\.|_.|\*.|\[[^\]]*\]/g;
+const FORMAT_LITERALS = /"[^"]*(?:"|$)|\\.|_.|\*.|\[[^\]]*(?:\]|$)/g;
 
 export class WorkbookError extends Error {
 	readonly problem: WorkbookProblem;

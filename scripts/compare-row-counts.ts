@@ -51,7 +51,9 @@ export function rowCounts(query: Query): RowCounts {
 }
 
 export function compareCounts(source: RowCounts, restored: RowCounts): Comparison[] {
-	const tables = [...new Set([...source.keys(), ...restored.keys()])].sort();
+	const tables = [...new Set([...source.keys(), ...restored.keys()])].sort((a, b) =>
+		a.localeCompare(b)
+	);
 	return tables.map((table) => ({
 		table,
 		source: source.get(table),
