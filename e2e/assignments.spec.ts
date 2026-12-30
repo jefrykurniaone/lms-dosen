@@ -82,7 +82,7 @@ async function statusOf(page: Page, section: SampleSection, fileId: string) {
 }
 
 async function expectFacts(page: Page, due: RegExp, state: string) {
-	await expect(page.getByRole('heading', { level: 2, name: TITLE })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: TITLE, exact: true })).toBeVisible();
 	await expect(page.getByRole('definition')).toContainText(['Kelompok', due, state]);
 }
 
