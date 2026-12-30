@@ -1,3 +1,6 @@
 {
-	"$schema": "https://inlang.com/schema/inlang-message-format"
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"storage_warning_title": "File storage warning",
+	"storage_warning_usage": "{used} GB of {limit} GB used.",
+	"storage_warning_advice": "New uploads are rejected when storage is full. Deleting old materials or assignments frees up space."
 }

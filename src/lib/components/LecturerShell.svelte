@@ -5,6 +5,7 @@
 	import { apiRequest } from '#lib/api-client.ts';
 	import { failureCode, getSessionState } from '#lib/auth-client.ts';
 	import SectionSidebar from '#lib/components/SectionSidebar.svelte';
+	import StorageWarning from '#lib/components/StorageWarning.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Sheet from '#lib/components/ui/sheet/index.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -73,6 +74,7 @@
 				<h1 class="min-w-0 flex-1 basis-40 text-lg font-semibold wrap-anywhere">{heading}</h1>
 				{@render actions?.()}
 			</div>
+			<StorageWarning />
 			{#if status === 'loading'}
 				<p role="status" class="px-4 py-10 text-muted-foreground">{m.session_loading()}</p>
 			{:else if status === 'failed'}
