@@ -30,7 +30,9 @@
 	};
 
 	const session = getSessionState();
-	const opened = getContext<{ section: SectionView | null }>('opened-section');
+	const opened = getContext<{ section: SectionView | null; readonly label: string }>(
+		'opened-section'
+	);
 	const sectionId = String(page.params.sectionId);
 	const address = `/api/sections/${sectionId}/enrollments`;
 
@@ -118,6 +120,10 @@
 	if (session.user?.role === 'lecturer') void load();
 	else void goto(resolve('/sections/[sectionId]', { sectionId }), { replace: true });
 </script>
+
+<svelte:head>
+	<title>{m.students_title({ name: opened.label })}</title>
+</svelte:head>
 
 {#snippet activeActions(key: string | number, nameId: string)}
 	<Button

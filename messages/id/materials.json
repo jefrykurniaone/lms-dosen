@@ -1,0 +1,6 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"materials_heading": "Materi",
+	"materials_empty": "Belum ada materi.",
+	"materials_title": "Materi {name} | LMS"
+}
