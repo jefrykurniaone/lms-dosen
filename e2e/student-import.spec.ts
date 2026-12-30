@@ -5,6 +5,7 @@ import { readSheet } from 'read-excel-file/node';
 import writeExcelFile from 'write-excel-file/node';
 import { cfArguments, issueLecturerLink, type LinkTarget } from '../scripts/lecturer-link.ts';
 import { expectAccessible } from './axe.ts';
+import { copyPassword } from './clipboard.ts';
 import { openHeader, useLanguage } from './header.ts';
 
 const TARGET: LinkTarget = { kind: 'local', persistTo: '.cloudflare/state-e2e' };
@@ -126,10 +127,7 @@ test('a file with broken rows is imported, then one student is added', async ({
 	await expect(dialog.getByText('Password mahasiswa ini belum disalin.')).toBeVisible();
 	await expectAccessible(page);
 	await dialog.getByRole('button', { name: 'Kembali' }).click();
-	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-	await dialog.getByRole('button', { name: 'Salin password' }).click();
-	await expect(dialog.getByText('Password disalin.')).toBeVisible();
-	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(password);
+	await copyPassword(page, dialog, password);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toHaveCount(0);
 

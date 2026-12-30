@@ -67,7 +67,7 @@ Send the link to the lecturer through a private channel. Whoever opens it first 
 `SERVER_SECRET` is a Worker secret of at least 32 characters. It signs the session cookie, and every stored password hash is `HMAC-SHA256(SERVER_SECRET, key)`, where the key is computed in the browser from the password and the username.
 
 - The API answers 500 `server_misconfigured` on every address while the secret is missing or shorter than 32 characters, and logs the reason.
-- A value that starts with `insecure-test-only-` is public. It is accepted only by the builds that `npm test` and `npm run test:e2e` make.
+- A value that starts with `insecure-test-only-` is public. It is accepted only by the builds that `npm test`, `npm run test:e2e` and `npm run test:e2e:webkit` make.
 - Keep a copy outside Cloudflare. A lost or changed secret ends every session and makes every password invalid; each account then needs a new link or a reset.
 
 ## Rules the lecturer meets

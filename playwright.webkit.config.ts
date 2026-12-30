@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
-import config, { PORT, SERVER_START_TIMEOUT_MS } from './playwright.config.ts';
+import config, { PHONE_VIEWPORT, PORT, SERVER_START_TIMEOUT_MS } from './playwright.config.ts';
 
 const ORIGIN = `https://localhost:${PORT}`;
-const PHONE_VIEWPORT = { width: 390, height: 844 };
 
 export default defineConfig({
 	...config,

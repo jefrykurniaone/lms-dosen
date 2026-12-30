@@ -11,7 +11,7 @@ const E2E_ADAPTER_OPTIONS = {
 	inspectorPort: false
 } as const;
 
-function previewServer() {
+function previewOptions() {
 	const certificate = process.env.E2E_CERTIFICATE;
 	if (!certificate) return {};
 	const pem = readFileSync(certificate);
@@ -19,7 +19,7 @@ function previewServer() {
 }
 
 export default defineConfig(({ mode }) => ({
-	preview: previewServer(),
+	preview: previewOptions(),
 	plugins: [
 		tailwindcss(),
 		sveltekit({ adapter: adapter(mode === 'e2e' ? E2E_ADAPTER_OPTIONS : {}) }),
