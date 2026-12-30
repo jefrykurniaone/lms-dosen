@@ -22,6 +22,10 @@
 		route: '/sections/[sectionId]',
 		label: () => m.materials_heading()
 	} as const;
+	const ASSIGNMENTS_ENTRY = {
+		route: '/sections/[sectionId]/assignments',
+		label: () => m.assignments_heading()
+	} as const;
 	const STUDENTS_ENTRY = {
 		route: '/sections/[sectionId]/students',
 		label: () => m.students_heading()
@@ -30,8 +34,8 @@
 		route: '/sections/[sectionId]/settings',
 		label: () => m.section_nav_settings()
 	} as const;
-	const LECTURER_MENU = [MATERIALS_ENTRY, STUDENTS_ENTRY, SETTINGS_ENTRY];
-	const STUDENT_MENU = [MATERIALS_ENTRY];
+	const LECTURER_MENU = [MATERIALS_ENTRY, ASSIGNMENTS_ENTRY, STUDENTS_ENTRY, SETTINGS_ENTRY];
+	const STUDENT_MENU = [MATERIALS_ENTRY, ASSIGNMENTS_ENTRY];
 
 	const session = getSessionState();
 	const opened = $state<OpenedSection>({
