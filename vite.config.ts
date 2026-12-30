@@ -11,15 +11,17 @@ const E2E_ADAPTER_OPTIONS = {
 	inspectorPort: false
 } as const;
 const BROWSER_ONLY_PACKAGE = /(^|\/)pdfjs-dist\//;
-const EMPTY_MODULE = '\0browser-only-package';
+const BROWSER_ONLY_PREFIX = '\0browser-only:';
 
 function keptOutOfWorker(): Plugin {
 	return {
 		name: 'kept-out-of-worker',
 		enforce: 'pre',
 		applyToEnvironment: (environment) => environment.name === 'ssr',
-		resolveId: (source) => (BROWSER_ONLY_PACKAGE.test(source) ? EMPTY_MODULE : null),
-		load: (id) => (id === EMPTY_MODULE ? 'export default "";' : null)
+		resolveId: (source) =>
+			BROWSER_ONLY_PACKAGE.test(source) ? `${BROWSER_ONLY_PREFIX}${source}` : null,
+		load: (id) =>
+			id.startsWith(BROWSER_ONLY_PREFIX) ? { code: 'export default "";', moduleType: 'js' } : null
 	};
 }
 
