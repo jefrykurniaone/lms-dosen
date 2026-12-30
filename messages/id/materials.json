@@ -13,5 +13,18 @@
 	"materials_save": "Simpan materi",
 	"materials_saved": "Materi {title} tersimpan.",
 	"materials_file_gone": "File ini sudah dipakai atau sudah dihapus. Periksa daftar materi, lalu pilih file lagi bila perlu.",
-	"materials_failed": "Daftar materi gagal dimuat."
+	"materials_failed": "Daftar materi gagal dimuat.",
+	"materials_edit": "Ubah",
+	"materials_edit_title": "Ubah materi",
+	"materials_edit_description": "Ganti judul, file, atau keduanya. File lama dihapus setelah file baru tersimpan.",
+	"materials_current_file": "File sekarang: {name}",
+	"materials_replacement_label": "File pengganti (opsional)",
+	"materials_move_up": "Naikkan",
+	"materials_move_down": "Turunkan",
+	"materials_moved": "{title} sekarang di urutan {position} dari {total}.",
+	"materials_list_changed": "Daftar materi sudah berubah di tempat lain, jadi urutan tidak disimpan. Periksa daftar terbaru, lalu pindahkan lagi.",
+	"materials_gone": "Materi ini sudah dihapus.",
+	"materials_delete_question": "Hapus materi {title}?",
+	"materials_delete_warning": "Filenya ikut dihapus dan tidak bisa dikembalikan.",
+	"materials_deleted": "Materi {title} dihapus."
 }

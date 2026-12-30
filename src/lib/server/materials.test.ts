@@ -7,6 +7,7 @@ import {
 	createSampleFile,
 	createSampleSection,
 	enroll,
+	ORIGIN,
 	SAMPLE_PDF,
 	send,
 	type TestAccount
@@ -225,6 +226,22 @@ describe('the order of materials', () => {
 
 		expect(await positions()).toEqual([0, 1, 2, 3]);
 	});
+
+	it('takes a new order with more ids than a query takes parameters', async () => {
+		const fileId = await createFileRow(lecturer, { state: 'attached' });
+		await env.DB.prepare(
+			`with recursive numbers(n) as (select 0 union all select n + 1 from numbers where n < 119)
+			insert into materials select 'id-' || n, ?, 'Materi ' || n, n, ?, 0, 0 from numbers`
+		)
+			.bind(sectionId, fileId)
+			.run();
+		const materialIds = Array.from({ length: 120 }, (_, index) => `id-${119 - index}`);
+		const path = `/api/sections/${sectionId}/material-order`;
+		const response = await send('PUT', path, { materialIds }, { cookie: lecturer.cookie });
+
+		expect(response.status).toBe(200);
+		expect((await titles())[0]).toBe('Materi 119');
+	});
 });
 
 describe('who sees the materials', () => {
@@ -252,5 +269,32 @@ describe('who sees the materials', () => {
 
 	it('answers 401 without a session', async () => {
 		expect((await open(null, pathOf())).status).toBe(401);
+	});
+});
+
+describe('who may change, reorder and delete materials', () => {
+	async function answersTo(materialId: string, account: TestAccount, origin = ORIGIN) {
+		const headers = { cookie: account.cookie, origin };
+		const path = `${pathOf()}/${materialId}`;
+		const order = { materialIds: [materialId] };
+		const responses = await Promise.all([
+			send('PATCH', path, { title: 'Baru' }, headers),
+			send('DELETE', path, undefined, headers),
+			send('PUT', `/api/sections/${sectionId}/material-order`, order, headers)
+		]);
+		return Promise.all(responses.map(errorOf));
+	}
+
+	it('refuses a student of the Kelas, another lecturer and another site', async () => {
+		const material = await addSample('Pengantar');
+		const other = await createAccount('dosen.dua', 'lecturer');
+		const thrice = (status: number, code: string) =>
+			Array.from({ length: 3 }, () => ({ status, code, fields: [] }));
+		expect(await answersTo(material.id, student)).toEqual(thrice(403, 'forbidden'));
+		expect(await answersTo(material.id, other)).toEqual(thrice(404, 'section_not_found'));
+		const elsewhere = await answersTo(material.id, lecturer, 'https://elsewhere.example');
+		expect(elsewhere).toEqual(thrice(403, 'cross_site_request'));
+		expect(await titles()).toEqual(['Pengantar']);
+		expect(await stateOf(material.file.id)).toBe('attached');
 	});
 });

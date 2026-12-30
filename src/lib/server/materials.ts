@@ -11,7 +11,7 @@ export type MaterialView = { id: string; title: string; createdAt: string; file:
 export type MaterialInput = { title: string; fileId: string };
 
 const TITLE_FIELD = 'title';
-const FILE_FIELD = 'fileId';
+export const FILE_FIELD = 'fileId';
 
 const MATERIAL_ROW = {
 	id: materials.id,
@@ -20,7 +20,7 @@ const MATERIAL_ROW = {
 	file: FILE_VIEW
 };
 
-function titleProblem(title: unknown): ApiErrorField[] {
+export function titleProblem(title: unknown): ApiErrorField[] {
 	if (typeof title !== 'string' || nameKey(title) === '') {
 		return [{ field: TITLE_FIELD, code: 'required' }];
 	}
@@ -28,16 +28,19 @@ function titleProblem(title: unknown): ApiErrorField[] {
 	return isTooLong ? [{ field: TITLE_FIELD, code: 'too_long' }] : [];
 }
 
+export function isFileNamed(fileId: unknown): boolean {
+	return typeof fileId === 'string' && fileId !== '';
+}
+
 export function readMaterialInput(body: unknown): MaterialInput {
 	const { title, fileId } = (body ?? {}) as Record<string, unknown>;
 	const fields = titleProblem(title);
-	const isFileNamed = typeof fileId === 'string' && fileId !== '';
-	if (!isFileNamed) fields.push({ field: FILE_FIELD, code: 'required' });
+	if (!isFileNamed(fileId)) fields.push({ field: FILE_FIELD, code: 'required' });
 	if (fields.length > 0) throw validationFailed(fields);
 	return { title: (title as string).trim(), fileId: fileId as string };
 }
 
-async function materialsWhere(condition: SQL): Promise<MaterialView[]> {
+export async function materialsWhere(condition: SQL): Promise<MaterialView[]> {
 	const rows = await getDb()
 		.select(MATERIAL_ROW)
 		.from(materials)

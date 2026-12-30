@@ -38,6 +38,10 @@
 		void load(sectionId);
 	}
 
+	function reorder(requested: string, ordered: MaterialView[]) {
+		if (page.params.sectionId === requested) materials = ordered;
+	}
+
 	$effect(() => {
 		status = 'loading';
 		void load(sectionId);
@@ -50,7 +54,7 @@
 
 <section aria-labelledby={id}>
 	<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-		<h2 {id} class="font-semibold">{m.materials_heading()}</h2>
+		<h2 {id} tabindex="-1" class="font-semibold">{m.materials_heading()}</h2>
 		{#if session.user?.role === 'lecturer'}
 			<MaterialForm {sectionId} onsaved={() => load(sectionId)} />
 		{/if}
@@ -63,6 +67,13 @@
 			<Button variant="outline" onclick={retry}>{m.action_retry()}</Button>
 		</div>
 	{:else}
-		<MaterialList {sectionId} {materials} />
+		<MaterialList
+			{sectionId}
+			{materials}
+			isEditable={session.user?.role === 'lecturer'}
+			headingId={id}
+			onreordered={reorder}
+			onchanged={() => load(sectionId)}
+		/>
 	{/if}
 </section>
