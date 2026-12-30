@@ -210,6 +210,21 @@ Other traffic and an unanswered query give `NO VERDICT` whatever else is listed.
 
 ### Results
 
+#### 2026-12-31, test environment: upload of 25 MB still failed the rule
+
+Measured again at commit 609b234, after the SQL text of these requests was built once instead of on every request. Both sizes went out in one series, 25 MB first. The order, and that only 25 MB decides, were set before any figure was known.
+
+| Size  | Operation | Answered   | Recorded | p50 of the recorded | p99 of the recorded | Recorded above 8 ms | Slowest recorded | Verdict |
+| ----- | --------- | ---------- | -------- | ------------------- | ------------------- | ------------------- | ---------------- | ------- |
+| 25 MB | Upload    | 100 of 100 | 98       | 5.10 ms             | 15.68 ms            | 5                   | 15.68 ms         | `FAIL`  |
+| 25 MB | Download  | 100 of 100 | 100      | 3.46 ms             | 5.83 ms             | 0                   | 6.00 ms          | `PASS`  |
+| 5 MB  | Upload    | 100 of 100 | 99       | 4.25 ms             | 7.34 ms             | 0                   | 7.34 ms          | `PASS`  |
+| 5 MB  | Download  | 100 of 100 | 97       | 3.21 ms             | 6.10 ms             | 0                   | 6.10 ms          | `PASS`  |
+
+The windows were 17:55 to 18:09, 18:15 to 18:24, 18:25 to 18:31 and 18:35 to 18:41 UTC on 2026-12-30. Cloudflare stopped none of the 400 requests. The CPU time of the 6 unrecorded ones is unknown.
+
+Of the uploads of 25 MB, 3 were above 10 ms. Two of the five above 8 ms were the first and the fourth recorded one, soon after the deploy. The p50 of an upload of 25 MB was 0.85 ms above that of 5 MB, less than the 1 ms that was set beforehand as the sign that size matters. Why only the larger uploads had slow ones is not settled: the size and the earlier start both differ. Sizes between 5 and 25 MB were not measured.
+
 #### 2026-12-30, test environment: upload failed the rule, download passed
 
 Measured at commit 1b3b4ea with one lecturer account. No file was larger or smaller than 25,000,000 bytes.
