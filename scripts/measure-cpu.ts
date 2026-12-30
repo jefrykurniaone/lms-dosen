@@ -16,15 +16,15 @@ import {
 } from './cpu-verdict.ts';
 
 const MINIMUM_REQUESTS = 500;
-const REQUEST_INTERVAL_MS = 3000;
-const MINUTE_MS = 60_000;
+export const REQUEST_INTERVAL_MS = 3000;
+export const MINUTE_MS = 60_000;
 const WINDOW_BUCKET_MS = 5 * MINUTE_MS;
-const WINDOW_MARGIN_MS = 15_000;
+export const WINDOW_MARGIN_MS = 15_000;
 const POLL_INTERVAL_MS = 30_000;
 const POLL_DEADLINE_MS = 15 * MINUTE_MS;
 const MINIMUM_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 30_000;
-const JSON_TYPE = 'application/json';
+export const JSON_TYPE = 'application/json';
 const ANALYTICS_URL = 'https://api.cloudflare.com/client/v4/graphql';
 const SIGN_IN_PATH = '/api/auth/sign-in/username';
 const SESSION_PATH = '/api/auth/get-session';
@@ -32,22 +32,33 @@ const USAGE = `Measures the CPU time of sign-in and session check on a deployed 
   MEASURE_PASSWORD=... CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... \\
     node scripts/measure-cpu.ts --origin https://<address> --worker <name> --username <username>
   --requests <n>  Requests per operation, ${MINIMUM_REQUESTS} or more`;
+const HEADER_VALUE = /^[\x20-\x7e]*$/;
 export class UsageError extends Error {}
 type Settings = ReturnType<typeof readSettings>;
 type Operation = { name: string; send: () => Promise<boolean> };
+type Target = Pick<Settings, 'origin' | 'username'>;
+type AnalyticsAccess = Pick<Settings, 'accountId' | 'apiToken' | 'workerName'>;
 
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-function guardedFetch(url: string, init: RequestInit): Promise<Response> {
-	const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+export function guardedFetch(
+	url: string,
+	init: RequestInit,
+	timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<Response> {
+	const signal = AbortSignal.timeout(timeoutMs);
 	return fetch(url, { ...init, redirect: 'error', signal }).catch((error: unknown) => {
 		throw new Error(`No answer from ${url}: ${messageOf(error)}`, { cause: error });
 	});
 }
 
-async function readAnalytics(settings: Settings, start: Date, end: Date): Promise<Row[]> {
+export async function readAnalytics(
+	settings: AnalyticsAccess,
+	start: Date,
+	end: Date
+): Promise<Row[]> {
 	const { accountId: accountTag, apiToken, workerName: scriptName } = settings;
 	const variables = { accountTag, scriptName, start, end };
 	const response = await guardedFetch(ANALYTICS_URL, {
@@ -63,7 +74,7 @@ async function readAnalytics(settings: Settings, start: Date, end: Date): Promis
 	}
 }
 
-async function waitForAnalytics(settings: Settings, { start, end, sent }: Sent) {
+export async function waitForAnalytics(settings: AnalyticsAccess, { start, end, sent }: Sent) {
 	const deadline = end.getTime() + POLL_DEADLINE_MS;
 	let latest: Row[] | undefined;
 	for (let attempt = 1; ; attempt += 1) {
@@ -80,7 +91,7 @@ async function waitForAnalytics(settings: Settings, { start, end, sent }: Sent) 
 	}
 }
 
-async function signIn({ origin, username }: Settings, passwordKey: string): Promise<string> {
+export async function signIn({ origin, username }: Target, passwordKey: string): Promise<string> {
 	const response = await guardedFetch(`${origin}${SIGN_IN_PATH}`, {
 		method: 'POST',
 		headers: { 'content-type': JSON_TYPE },
@@ -114,14 +125,22 @@ async function sendPaced(total: number, send: Operation['send']): Promise<number
 	return answered;
 }
 
+export function waitingMsOf(operations: number): number {
+	const lastWindow = WINDOW_MARGIN_MS + MINUTE_MS + POLL_DEADLINE_MS;
+	return operations * (WINDOW_BUCKET_MS + WINDOW_MARGIN_MS) + lastWindow;
+}
+
 function durationOf(operations: number, requests: number): string {
 	const sending = (operations * requests * REQUEST_INTERVAL_MS) / MINUTE_MS;
-	const lastWindow = WINDOW_MARGIN_MS + MINUTE_MS + POLL_DEADLINE_MS;
-	const waiting = operations * (WINDOW_BUCKET_MS + WINDOW_MARGIN_MS) + lastWindow;
+	const waiting = waitingMsOf(operations);
 	return `Sending takes ${sending} minutes. With the window and analytics waits, at most ${Math.ceil(sending + waiting / MINUTE_MS)} minutes.`;
 }
 
-async function sendInOwnWindow(previousEnd: number, sent: number, { name, send }: Operation) {
+export async function sendInOwnWindow(
+	previousEnd: number,
+	sent: number,
+	{ name, send }: Operation
+) {
 	const earliest = Math.max(Date.now() + WINDOW_MARGIN_MS, previousEnd);
 	const start = (Math.floor(earliest / WINDOW_BUCKET_MS) + 1) * WINDOW_BUCKET_MS;
 	console.log(`${name}: waiting until ${new Date(start + WINDOW_MARGIN_MS).toISOString()}`);
@@ -184,27 +203,41 @@ function required(value: string | undefined, name: string): string {
 	return value;
 }
 
-export function readSettings(argv: string[], env: NodeJS.ProcessEnv) {
-	const values = readArguments(argv);
+export function readTarget(values: { origin?: string; username?: string }) {
 	const origin = required(values.origin, '--origin');
 	if (!URL.canParse(origin) || new URL(origin).protocol !== 'https:') {
 		throw new UsageError('--origin must be an https:// address');
 	}
 	const username = normalizeUsername(required(values.username, '--username'));
 	if (!isValidUsername(username)) throw new UsageError('--username is not a valid username');
+	return { origin: new URL(origin).origin, username };
+}
+
+function headerValue(value: string, name: string): string {
+	if (HEADER_VALUE.test(value.trim())) return value;
+	throw new UsageError(`${name} has a line break or another character no token has`);
+}
+
+export function readAccess(worker: string | undefined, env: NodeJS.ProcessEnv) {
+	const workerName = required(worker, '--worker');
+	const password = required(env.MEASURE_PASSWORD, 'MEASURE_PASSWORD');
+	const token = required(env.CLOUDFLARE_API_TOKEN, 'CLOUDFLARE_API_TOKEN');
+	return {
+		workerName,
+		password,
+		apiToken: headerValue(token, 'CLOUDFLARE_API_TOKEN'),
+		accountId: required(env.CLOUDFLARE_ACCOUNT_ID, 'CLOUDFLARE_ACCOUNT_ID')
+	};
+}
+
+export function readSettings(argv: string[], env: NodeJS.ProcessEnv) {
+	const values = readArguments(argv);
+	const target = readTarget(values);
 	const requests = Number(values.requests);
 	if (!Number.isInteger(requests) || requests < MINIMUM_REQUESTS) {
 		throw new UsageError(`--requests must be a whole number, ${MINIMUM_REQUESTS} or more`);
 	}
-	return {
-		origin: new URL(origin).origin,
-		workerName: required(values.worker, '--worker'),
-		username,
-		requests,
-		password: required(env.MEASURE_PASSWORD, 'MEASURE_PASSWORD'),
-		apiToken: required(env.CLOUDFLARE_API_TOKEN, 'CLOUDFLARE_API_TOKEN'),
-		accountId: required(env.CLOUDFLARE_ACCOUNT_ID, 'CLOUDFLARE_ACCOUNT_ID')
-	};
+	return { ...target, requests, ...readAccess(values.worker, env) };
 }
 
 if (import.meta.main) {
