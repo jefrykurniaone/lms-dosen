@@ -152,7 +152,7 @@ It prints one line for each table and marks each line that differs. It ends with
 
 ## Check the files after a restore
 
-> **Not tried on a real account yet.** `scripts/check-files.ts` was tested with a local database and a stand-in for the bucket, because `cf r2` has no local mode.
+> **Tried on the test environment on 2026-12-30, with one file and without `--delete-orphans`.** It found nothing wrong while the file was there, and named the missing file and its material after the object was deleted. Deleting objects without a row, and a bucket with more than one page of objects, have been tested only with a stand-in for the bucket.
 
 The script compares the files in the app's bucket with the database. Without `--delete-orphans` it only reads. Run it in the project folder, signed in to Cloudflare, with `CLOUDFLARE_ACCOUNT_ID` set:
 
@@ -360,4 +360,4 @@ Checked with tests in a local Workers runtime, dry runs, the help of `cf` and th
 - That a retry can ask for a finished export again.
 - That the permissions of the GitHub Actions token are enough to deploy a Workflow, a Cron Trigger and a bucket.
 - Replacing the token with `cf workers secrets update`.
-- `scripts/check-files.ts` against a real bucket and database: the answers of `cf r2 objects list` and `cf r2 objects delete`, and paging through more than one page of objects.
+- `scripts/check-files.ts --delete-orphans` against a real bucket, and paging through more than one page of real objects.

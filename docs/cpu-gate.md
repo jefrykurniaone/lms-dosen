@@ -202,9 +202,15 @@ Other traffic and an unanswered query give `NO VERDICT` whatever else is listed.
 
 ### Results
 
-**Not measured yet.** The orchestrator fills this in after the run on the test environment.
+#### 2026-12-30, test environment: upload failed the rule, download passed
 
-| Operation | Answered | Recorded | p50 of the recorded | p99 of the recorded | Recorded above 8 ms | Slowest recorded |
-| --------- | -------- | -------- | ------------------- | ------------------- | ------------------- | ---------------- |
-| Upload    |          |          |                     |                     |                     |                  |
-| Download  |          |          |                     |                     |                     |                  |
+Measured at commit 1b3b4ea with one lecturer account. No file was larger or smaller than 25,000,000 bytes.
+
+| Operation | Answered   | Recorded | p50 of the recorded | p99 of the recorded | Recorded above 8 ms | Slowest recorded | Verdict |
+| --------- | ---------- | -------- | ------------------- | ------------------- | ------------------- | ---------------- | ------- |
+| Upload    | 100 of 100 | 100      | 6.96 ms             | 14.44 ms            | 25                  | 27.93 ms         | `FAIL`  |
+| Download  | 100 of 100 | 100      | 4.92 ms             | 8.67 ms             | 2                   | 14.26 ms         | `PASS`  |
+
+The windows were 12:30 to 12:44 and 12:50 to 12:59 UTC. Of the uploads, 8 were above 10 ms, the limit of the free plan. Cloudflare stopped none of them, and all 100 files were stored. That is no promise that it never will.
+
+The body is handed to R2 as it arrives, and no code of the app reads it. How much of the time belongs to the size of the file, and how much to the checks and queries around it, was not measured.
