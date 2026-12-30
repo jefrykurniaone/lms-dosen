@@ -12,26 +12,43 @@
 	import type { SectionView } from '#lib/server/access.ts';
 
 	type Status = 'loading' | 'ready' | 'missing' | 'failed';
+	type OpenedSection = { section: SectionView | null; readonly label: string };
 
 	let { children }: Readonly<{ children: Snippet }> = $props();
 
 	const PAGE_LINK =
 		'-mb-px flex min-h-10 items-center border-b-2 border-transparent px-2.5 text-muted-foreground hover:text-foreground focus-visible:-outline-offset-2 aria-[current=page]:border-brand aria-[current=page]:font-medium aria-[current=page]:text-foreground';
+	const MATERIALS_ENTRY = {
+		route: '/sections/[sectionId]',
+		label: () => m.materials_heading()
+	} as const;
+	const STUDENTS_ENTRY = {
+		route: '/sections/[sectionId]/students',
+		label: () => m.students_heading()
+	} as const;
+	const SETTINGS_ENTRY = {
+		route: '/sections/[sectionId]/settings',
+		label: () => m.section_nav_settings()
+	} as const;
+	const LECTURER_MENU = [MATERIALS_ENTRY, STUDENTS_ENTRY, SETTINGS_ENTRY];
+	const STUDENT_MENU = [MATERIALS_ENTRY];
 
 	const session = getSessionState();
-	const opened = $state<{ section: SectionView | null }>({ section: null });
+	const opened = $state<OpenedSection>({
+		section: null,
+		get label() {
+			return this.section ? labelOf(this.section) : '';
+		}
+	});
 	let status = $state<Status>('loading');
 
-	const isStudentList = $derived(page.route.id === '/sections/[sectionId]/students');
+	const menu = $derived(session.user?.role === 'lecturer' ? LECTURER_MENU : STUDENT_MENU);
 	const isAnswered = $derived(status === 'ready' || status === 'missing');
 	const heading = $derived.by(() => {
 		if (status === 'missing') return m.section_missing_heading();
-		return opened.section ? labelOf(opened.section) : m.session_loading();
+		if (status === 'failed') return m.section_failed_heading();
+		return opened.label || m.session_loading();
 	});
-
-	const title = $derived(
-		isStudentList ? m.students_title({ name: heading }) : m.section_title({ name: heading })
-	);
 
 	setContext('opened-section', opened);
 
@@ -70,7 +87,9 @@
 </script>
 
 <svelte:head>
-	<title>{title}</title>
+	{#if status !== 'ready'}
+		<title>{m.section_title({ name: heading })}</title>
+	{/if}
 </svelte:head>
 
 {#snippet facts()}
@@ -97,20 +116,15 @@
 
 {#snippet pages(sectionId: string)}
 	<nav aria-label={m.section_nav()} class="flex flex-wrap gap-1 border-b px-2">
-		<a
-			href={resolve('/sections/[sectionId]/students', { sectionId })}
-			aria-current={isStudentList ? 'page' : undefined}
-			class={PAGE_LINK}
-		>
-			{m.students_heading()}
-		</a>
-		<a
-			href={resolve('/sections/[sectionId]', { sectionId })}
-			aria-current={isStudentList ? undefined : 'page'}
-			class={PAGE_LINK}
-		>
-			{m.section_nav_settings()}
-		</a>
+		{#each menu as entry (entry.route)}
+			<a
+				href={resolve(entry.route, { sectionId })}
+				aria-current={page.route.id === entry.route ? 'page' : undefined}
+				class={PAGE_LINK}
+			>
+				{entry.label()}
+			</a>
+		{/each}
 	</nav>
 {/snippet}
 
@@ -142,6 +156,9 @@
 	</LecturerShell>
 {:else if session.user}
 	<StudentShell {heading}>
+		{#if opened.section}
+			{@render pages(opened.section.id)}
+		{/if}
 		{@render body()}
 		<div class="px-4">{@render facts()}</div>
 	</StudentShell>

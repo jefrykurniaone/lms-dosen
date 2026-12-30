@@ -158,7 +158,7 @@ test('a twin section is refused, and a rename shows everywhere', async ({ page, 
 	await dialogField(page, 'Nama kelas (contoh: 1A)', '1B');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Logika, Arkeologi 1B');
 	await expect(page.getByRole('status').filter({ hasText: 'Logika, Arkeologi 1B' })).toBeAttached();
-	await page.goto(`/sections/${sectionId}`);
+	await page.goto(`/sections/${sectionId}/settings`);
 	const name = page.getByLabel('Nama kelas (contoh: 1A)');
 	await name.fill('1b');
 	await page.keyboard.press('Enter');
@@ -185,7 +185,7 @@ test('data in use names its users, and unused data can go', async ({ page, baseU
 		await expectAccessible(page);
 		await page.keyboard.press('Enter');
 	}
-	await page.goto(`/sections/${sectionId}`);
+	await page.goto(`/sections/${sectionId}/settings`);
 	await page.getByRole('button', { name: 'Hapus Kelas' }).click();
 	await expect(dialog).toHaveAccessibleName(`Hapus ${SECTION}?`);
 	await expectAccessible(page);
@@ -286,7 +286,7 @@ test('the screens fit the narrowest width in both languages', async ({ page, bas
 	const sectionId = await openCatalog(page, baseURL);
 	for (const language of ['Bahasa Indonesia', 'English'] as const) {
 		await useLanguage(page, language);
-		for (const path of ['/catalog', `/sections/${sectionId}`, '/']) {
+		for (const path of ['/catalog', `/sections/${sectionId}/settings`, '/']) {
 			await page.goto(path);
 			await expect(page.getByRole('main')).toContainText('Logika');
 			expect(await contentWidth()).toBe(NARROWEST_WIDTH);
