@@ -1,11 +1,28 @@
+<script lang="ts" module>
+	export type Confirmation = {
+		title: string;
+		warning?: string;
+		field?: { label: string; value: string };
+		action: string;
+		pending?: string;
+		isDestructive?: boolean;
+		returnTo: string[];
+		run: (value: string) => void | Promise<void>;
+		cancel?: () => void;
+	};
+</script>
+
 <script lang="ts">
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import { toast } from 'svelte-sonner';
 	import { resolve } from '$app/paths';
-	import { apiRequest } from '#lib/api-client.ts';
+	import { apiRequest, ApiRequestError } from '#lib/api-client.ts';
 	import { failureCode } from '#lib/auth-client.ts';
+	import GroupEditor from '#lib/components/GroupEditor.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
+	import { Label } from '#lib/components/ui/label/index.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { AssignmentView } from '#lib/server/assignments.ts';
 
@@ -20,53 +37,103 @@
 	const id = $props.id();
 	const UNTIL_CLOSED = { duration: Number.POSITIVE_INFINITY };
 	const FAILURES: Record<string, () => string> = {
-		network_error: () => m.failure_network(),
-		section_not_found: () => m.section_missing_description(),
+		'name.required': () => m.groups_name_required(),
+		'name.too_long': () => m.groups_name_too_long(),
+		'name.taken': () => m.groups_name_taken(),
+		'sourceAssignmentId.unavailable': () => m.groups_copy_unavailable(),
+		groups_exist: () => m.groups_copy_exists(),
+		group_not_found: () => m.groups_gone(),
+		student_not_found: () => m.groups_student_gone(),
+		in_use: () => m.groups_in_use(),
+		assignment_not_grouped: () => m.groups_not_grouped(),
 		assignment_not_found: () => m.assignments_missing(),
+		section_not_found: () => m.section_missing_description(),
+		network_error: () => m.failure_network(),
 		unauthenticated: () => m.failure_session_ended()
 	};
 
-	let isConfirming = $state(false);
+	let confirmation = $state.raw<Confirmation | null>(null);
+	let isAsking = $state(false);
+	let isAnswering = $state(false);
 	let isPending = $state(false);
+	let typed = $state('');
 	let failure = $state('');
 
 	const isClosed = $derived(assignment.closedAt !== null);
 
+	function failureOf(error: unknown): string {
+		const field = error instanceof ApiRequestError ? error.fields[0] : undefined;
+		const key = field ? `${field.field}.${field.code}` : failureCode(error);
+		return (FAILURES[key] ?? m.failure_unexpected)();
+	}
+
 	async function setClosed(shouldClose: boolean) {
-		if (isPending) return;
 		isPending = true;
-		failure = '';
 		try {
 			const path = `/api/sections/${sectionId}/assignments/${assignment.id}`;
 			const answer = await apiRequest<{ assignment: AssignmentView }>(path, {
 				method: 'PATCH',
 				body: { isClosed: shouldClose }
 			});
-			isConfirming = false;
 			onchanged(answer.assignment);
 			const done = shouldClose ? m.assignments_closed_done : m.assignments_reopened;
 			toast.success(done({ title: answer.assignment.title }));
-		} catch (error) {
-			failure = (FAILURES[failureCode(error)] ?? m.failure_unexpected)();
-			if (!shouldClose) toast.error(failure, { ...UNTIL_CLOSED, id });
 		} finally {
 			isPending = false;
 		}
 	}
 
-	function toggle() {
-		if (isClosed) return void setClosed(false);
+	function ask(next: Confirmation) {
+		confirmation = next;
+		typed = next.field?.value ?? '';
 		failure = '';
-		isConfirming = true;
+		isAsking = true;
 	}
 
-	function changeConfirming(shouldOpen: boolean) {
-		if (!isPending) isConfirming = shouldOpen;
+	async function toggle() {
+		if (isPending) return;
+		if (!isClosed) {
+			return ask({
+				title: m.assignments_close_question({ title: assignment.title }),
+				warning: m.assignments_close_warning(),
+				action: m.assignments_close(),
+				pending: m.assignments_closing(),
+				returnTo: [`${id}-state`],
+				run: () => setClosed(true)
+			});
+		}
+		try {
+			await setClosed(false);
+		} catch (error) {
+			toast.error(failureOf(error), { ...UNTIL_CLOSED, id });
+		}
+	}
+
+	function changeAsking(shouldOpen: boolean) {
+		if (shouldOpen || isAnswering) return;
+		isAsking = false;
+		confirmation?.cancel?.();
+	}
+
+	async function confirm(event: SubmitEvent) {
+		event.preventDefault();
+		if (!confirmation || isAnswering) return;
+		isAnswering = true;
+		failure = '';
+		try {
+			await confirmation.run(typed);
+			isAsking = false;
+		} catch (error) {
+			failure = failureOf(error);
+		} finally {
+			isAnswering = false;
+		}
 	}
 
 	function restoreFocus(event: Event) {
 		event.preventDefault();
-		document.getElementById(`${id}-state`)?.focus();
+		const found = confirmation?.returnTo.map((target) => document.getElementById(target));
+		found?.find((element) => element !== null)?.focus();
 	}
 </script>
 
@@ -92,27 +159,41 @@
 	</Button>
 </div>
 
-<Dialog.Root bind:open={() => isConfirming, changeConfirming}>
+{#if assignment.kind === 'group'}
+	<GroupEditor {sectionId} assignmentId={assignment.id} {ask} {failureOf} />
+{/if}
+
+<Dialog.Root bind:open={() => isAsking, changeAsking}>
 	<Dialog.Content aria-describedby={undefined} onCloseAutoFocus={restoreFocus}>
-		<Dialog.Title class="pr-8 text-lg leading-snug wrap-anywhere">
-			{m.assignments_close_question({ title: assignment.title })}
-		</Dialog.Title>
-		<p>{m.assignments_close_warning()}</p>
-		<div role="alert" class="empty:hidden">
-			{#if failure}
-				<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{failure}</p>
-			{/if}
-		</div>
-		<div class="flex flex-wrap justify-end gap-2">
-			<Button variant="outline" onclick={() => changeConfirming(false)}>{m.action_cancel()}</Button>
-			<Button
-				aria-disabled={isPending}
-				class="aria-disabled:opacity-70"
-				onclick={() => setClosed(true)}
-			>
-				{isPending ? m.assignments_closing() : m.assignments_close()}
-			</Button>
-		</div>
-		<p role="status" class="sr-only">{isPending ? m.assignments_closing() : ''}</p>
+		{#if confirmation}
+			{const { title, warning, field, action, pending, isDestructive } = $derived(confirmation)}
+			<Dialog.Title class="pr-8 text-lg leading-snug wrap-anywhere">{title}</Dialog.Title>
+			<form class="flex min-w-0 flex-col gap-4" novalidate onsubmit={confirm}>
+				{#if warning}<p>{warning}</p>{/if}
+				{#if field}
+					<div class="flex flex-col gap-2">
+						<Label for="{id}-field">{field.label}</Label>
+						<Input id="{id}-field" bind:value={typed} autocomplete="off" />
+					</div>
+				{/if}
+				<div role="alert" class="empty:hidden">
+					{#if failure}
+						<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{failure}</p>
+					{/if}
+				</div>
+				<div class="flex flex-wrap justify-end gap-2">
+					<Button variant="outline" onclick={() => changeAsking(false)}>{m.action_cancel()}</Button>
+					<Button
+						type="submit"
+						variant={isDestructive ? 'destructive' : 'default'}
+						aria-disabled={isAnswering}
+						class="aria-disabled:opacity-70"
+					>
+						{isAnswering ? (pending ?? action) : action}
+					</Button>
+				</div>
+			</form>
+			<p role="status" class="sr-only">{isAnswering ? (pending ?? '') : ''}</p>
+		{/if}
 	</Dialog.Content>
 </Dialog.Root>
