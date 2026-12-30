@@ -90,9 +90,11 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 
 ## Screens
 
-- Every user-facing string, `aria-label` included, is a message in both `messages/id.json` and `messages/en.json`, used as `m.key()` from `#lib/paraglide/messages.js`. Indonesian is the default.
+- Every user-facing string, `aria-label` included, is a message in both languages, in `messages/{id,en}.json` or a feature file below, used as `m.key()` from `#lib/paraglide/messages.js`. Indonesian is the default.
+- Texts of a feature go in `messages/{id,en}/<feature>.json`: `materials`, `files`, `storage`, `assignments`, `groups` or `submissions`. Every key starts with its feature name, such as `materials_empty`, because the same key in two files overwrites one of them without a warning. A new file also goes into `pathPattern` in `project.inlang/settings.json`.
 - Light mode is the default and ignores the system preference. Dark mode is the `dark` class on `<html>`, managed by `#lib/theme.svelte.ts`.
 - `+layout.svelte` owns the header, the `<main>` element and the toaster. A page adds one `h1`, a `<title>` and its own width. Show a toast with `toast` from `svelte-sonner`.
+- Under `/sections/[sectionId]`, the section layout owns the `h1` and writes `<title>` only while the Kelas is loading, not found or failed. Each page there writes its own `<title>`, with the Kelas name from `label` of the `opened-section` context, and adds its menu entry to `LECTURER_MENU` or `STUDENT_MENU` in that layout.
 - Every `toast.error` passes `{ duration: Number.POSITIVE_INFINITY }`, so it stays until closed; a message that can repeat also passes a fixed `id`.
 - Colours are the tokens in `src/app.css`:
 
