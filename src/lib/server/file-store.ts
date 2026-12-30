@@ -4,6 +4,7 @@ import { BACKUP_RESERVE_BYTES, type FileFormat } from '#lib/file-rules.ts';
 import { describeError } from '#lib/server/api-error.ts';
 import { files } from '#lib/server/db/coursework-schema.ts';
 import { getDb } from '#lib/server/db/client.ts';
+import { compileQuery, valueFor } from '#lib/server/db/compiled-query.ts';
 
 export type FileView = { id: string; name: string; format: FileFormat; sizeBytes: number };
 
@@ -59,6 +60,30 @@ export function releaseFiles(fileIds: FileIds, condition?: SQL) {
 		.returning({ id: files.id });
 }
 
+const expireUnusedFiles = compileQuery(() => {
+	const db = getDb();
+	const expired = db
+		.select({ id: files.id })
+		.from(files)
+		.where(
+			and(
+				inArray(files.state, ['reserved', 'stored']),
+				lt(files.createdAt, valueFor(files.createdAt, 'expiredBefore'))
+			)
+		)
+		.orderBy(asc(files.createdAt))
+		.limit(FILES_PER_CLEANUP);
+	return db.update(files).set({ state: 'deleting' }).where(inArray(files.id, expired));
+});
+
+const filesToRemove = compileQuery(() =>
+	getDb()
+		.select({ id: files.id })
+		.from(files)
+		.where(eq(files.state, 'deleting'))
+		.limit(FILES_PER_CLEANUP)
+);
+
 async function logFailure(cleanUp: () => Promise<void>): Promise<void> {
 	try {
 		await cleanUp();
@@ -89,27 +114,11 @@ export function purgeFiles(fileIds: readonly string[]): Promise<void> {
 
 export function purgeExpiredFiles(now: Date): Promise<void> {
 	return logFailure(async () => {
-		const db = getDb();
-		const expired = db
-			.select({ id: files.id })
-			.from(files)
-			.where(
-				and(
-					inArray(files.state, ['reserved', 'stored']),
-					lt(files.createdAt, new Date(now.getTime() - UNUSED_FILE_TTL_MS))
-				)
-			)
-			.orderBy(asc(files.createdAt))
-			.limit(FILES_PER_CLEANUP);
-		const [, waiting] = await db.batch([
-			db.update(files).set({ state: 'deleting' }).where(inArray(files.id, expired)),
-			db
-				.select({ id: files.id })
-				.from(files)
-				.where(eq(files.state, 'deleting'))
-				.limit(FILES_PER_CLEANUP)
+		const [, waiting] = await env.DB.batch<{ id: string }>([
+			expireUnusedFiles.bind({ expiredBefore: new Date(now.getTime() - UNUSED_FILE_TTL_MS) }),
+			filesToRemove.bind({})
 		]);
-		await removeFiles(waiting.map(({ id }) => id));
+		await removeFiles((waiting?.results ?? []).map(({ id }) => id));
 	});
 }
 
