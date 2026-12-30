@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = process.env.E2E_PORT ?? '4173';
+export const PORT = process.env.E2E_PORT ?? '4173';
 const ORIGIN = `http://localhost:${PORT}`;
-const SERVER_START_TIMEOUT_MS = 120_000;
+export const SERVER_START_TIMEOUT_MS = 120_000;
 const isCi = Boolean(process.env.CI);
 
 export default defineConfig({

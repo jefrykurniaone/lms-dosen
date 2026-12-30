@@ -61,12 +61,14 @@
 		"build:backup": "cd workers/backup && cf-wrangler build",
 		"deploy:backup": "cd workers/backup && cf deploy --prebuilt",
 		"preview": "vite preview",
+		"preview:e2e:https": "mkdir -p .cloudflare && openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout .cloudflare/e2e.pem -out .cloudflare/e2e.pem && E2E_CERTIFICATE=.cloudflare/e2e.pem npm run preview:e2e",
 		"preview:e2e": "rm -rf .cloudflare/state-e2e && cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --dir drizzle --local --persist-to .cloudflare/state-e2e && echo SERVER_SECRET=insecure-test-only-server-secret-0123456789 > .dev.vars.e2e && vite build --mode e2e && vite preview --mode e2e --port ${E2E_PORT:-4173} --strictPort",
 		"check": "npm run sync && svelte-check --fail-on-warnings && tsc --project workers/backup",
 		"lint": "prettier --check . && eslint --max-warnings 0 .",
 		"format": "prettier --write .",
 		"test": "vite build --mode test && vitest run",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"test:e2e:webkit": "playwright test --config playwright.webkit.config.ts"
 	},
 	"lint-staged": {
 		"*.{js,ts,svelte}": [

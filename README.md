@@ -39,7 +39,13 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-CI runs the same commands on every pull request and sends the coverage to SonarCloud. Without the `SONAR_TOKEN` secret, that last step is skipped with a warning.
+CI runs the same commands on every pull request, and also:
+
+- `npm audit --audit-level=high`, which fails on a known vulnerability of level high or critical.
+- SonarCloud, which fails when the quality gate is red. Without the `SONAR_TOKEN` secret, as on a Dependabot pull request, this step is skipped with a warning.
+- `npm run test:e2e:webkit`, the browser tests at 390 px in WebKit, the engine of Safari. It has its own job, **Phone in WebKit**, and runs over HTTPS with a certificate made for that run, because WebKit drops the secure session cookie on `http://localhost`. Playwright supports WebKit on Debian and Ubuntu but not on Fedora, so there it runs in CI only. On Debian or Ubuntu, run `npx playwright install --with-deps webkit` first.
+
+`main` accepts changes only through a pull request with green checks. It rejects a force push and cannot be deleted. The owner of the repository can bypass these rules.
 
 ## Working on the code
 
