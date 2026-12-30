@@ -121,7 +121,7 @@ The lost rows were scattered over both windows and did not appear in a later que
 
 ## File upload and download
 
-A file of 25 MB passes through the Worker in both directions. `scripts/measure-files.ts` measures what that costs on the real servers.
+A file of 25 MB passes through the Worker in both directions. `scripts/measure-files.ts` measures what that costs on the real servers. With `--megabytes` it sends smaller files instead.
 
 ### Rule
 
@@ -134,12 +134,14 @@ Set by the owner on 2026-12-30. Upload and download are judged apart, and each p
 
 With fewer than 95 recorded, or with other traffic, there is no verdict, and no verdict is not a pass. The rule is in `scripts/file-cpu-verdict.ts`. No option changes it. It does not change the rule for sign-in above.
 
+**The rule of the owner is decided from files of 25 MB only**, the largest file the app accepts and the size the script sends by default. A run with `--megabytes` applies the same limits and ends with the same verdicts, but it only shows how much the size of the file matters. A `PASS` at a smaller size does not pass the gate.
+
 ### Method
 
-| Operation | Request                                                  | Answer that counts                        |
-| --------- | -------------------------------------------------------- | ----------------------------------------- |
-| Upload    | `POST /api/sections/{sectionId}/files` with a sample PDF | 201 with a file id and 25,000,000 bytes   |
-| Download  | `GET /api/sections/{sectionId}/files/{fileId}`           | 200, read to the end, of 25,000,000 bytes |
+| Operation | Request                                                  | Answer that counts                     |
+| --------- | -------------------------------------------------------- | -------------------------------------- |
+| Upload    | `POST /api/sections/{sectionId}/files` with a sample PDF | 201 with a file id and the size sent   |
+| Download  | `GET /api/sections/{sectionId}/files/{fileId}`           | 200, read to the end, of the same size |
 
 The script:
 
@@ -159,7 +161,7 @@ Needed:
 - The test environment, deployed with its file bucket and all migrations ([deploy.md](deploy.md#test-environment)).
 - A lecturer account that has a password, and a Kelas of that lecturer made for this measurement. Its id is the last part of the address of the Kelas page.
 - The analytics token described in [Run it](#run-it) above.
-- At least 2.5 GB free in the file storage of the app, and a connection that can carry 2.5 GB in each direction.
+- For files of 25 MB, at least 2.5 GB free in the file storage of the app, and a connection that can carry 2.5 GB in each direction.
 - No other traffic to the Worker while it runs.
 
 ```bash
@@ -176,15 +178,21 @@ CLOUDFLARE_API_TOKEN="$analytics_token" CLOUDFLARE_ACCOUNT_ID=<account id> \
 unset MEASURE_PASSWORD analytics_token
 ```
 
-At 10 Mbit/s in each direction, sending takes about 67 minutes, and the waits for the windows and the analytics add at most 27. A slower connection takes longer.
+| Option               | Meaning                                                                 |
+| -------------------- | ----------------------------------------------------------------------- |
+| `--megabytes <1-25>` | Size of every file, a whole number of 1,000,000 bytes. 25 when left out |
 
-**What stays behind.** One material and its file of 25 MB, which the script names. Remove them after the measurement, because the free 10 GB of R2 is shared by the whole account.
+The option changes the amount of data and the estimate printed at the start. The free space needed is 100 times the size, so 0.5 GB for files of 5 MB. The report names the size.
+
+At 25 MB per file and 10 Mbit/s in each direction, sending takes about 67 minutes, and the waits for the windows and the analytics add at most 27. A slower connection takes longer.
+
+**What stays behind.** One material and its file, which the script names. Remove them after the measurement, because the free 10 GB of R2 is shared by the whole account.
 
 **When a run breaks off.** The script deletes the uploads it has not used and prints the ids of those it could not delete. Stopped with Ctrl-C, or by closing the terminal, it only prints the ids. An upload that got no answer may still have stored a file that the script cannot name; the app removes it at an upload more than 24 hours later.
 
 ### Read the result
 
-For each operation the script prints the window, the requests sent, answered and given up on, the recorded ones with their p50, p99 and slowest CPU time, how many were above 8 ms, and `PASS`, `FAIL` or `NO VERDICT` with its reasons. It ends with `File CPU gate:`, which is `FAIL` when one operation failed, otherwise `NO VERDICT` when one has no verdict or was not measured. The exit code is 0 for `PASS` and 1 for everything else.
+The script prints the size of the files. For each operation it prints the window, the requests sent, answered and given up on, the recorded ones with their p50, p99 and slowest CPU time, how many were above 8 ms, and `PASS`, `FAIL` or `NO VERDICT` with its reasons. It ends with `File CPU gate:`, which is `FAIL` when one operation failed, otherwise `NO VERDICT` when one has no verdict or was not measured. The exit code is 0 for `PASS` and 1 for everything else.
 
 | Verdict      | Reason                                        | Meaning                                                  |
 | ------------ | --------------------------------------------- | -------------------------------------------------------- |

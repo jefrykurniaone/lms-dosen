@@ -18,6 +18,7 @@ import {
 import type { SessionUser } from '#lib/server/auth.ts';
 import { files, fileUploadCounts } from '#lib/server/db/coursework-schema.ts';
 import { getDb } from '#lib/server/db/client.ts';
+import { compileQuery, valueFor, type CompiledQuery } from '#lib/server/db/compiled-query.ts';
 import type { UserRole } from '#lib/server/db/schema.ts';
 import { fileNotFound } from '#lib/server/file-access.ts';
 import {
@@ -31,9 +32,14 @@ import {
 import { wibDateOf } from '#lib/wib-time.ts';
 
 type Upload = Omit<FileView, 'id'>;
+type ReservationRow = { id: string; uploads: number };
 
 export const UPLOAD_DEADLINE_MS = 60 * 60 * 1000;
 
+const FILE_ID = sql.placeholder('fileId');
+const USER_ID = sql.placeholder('userId');
+const DAY = sql.placeholder('day');
+const SIZE_BYTES = sql.placeholder('sizeBytes');
 const WHOLE_NUMBER = /^\d+$/;
 const CHECKED_BYTES = 1024;
 const PDF_SIGNATURE = '%PDF-';
@@ -88,38 +94,68 @@ function refusal(isLimitReached: boolean): ApiError {
 	});
 }
 
-async function reserveSpace(user: SessionUser, upload: Upload, now: Date): Promise<string> {
-	const db = getDb();
-	const id = crypto.randomUUID();
-	const day = wibDateOf(now);
-	const { name, format, sizeBytes } = upload;
-	const uploadsOfDay = db
+function selectUploadsOfDay() {
+	return getDb()
 		.select({ uploads: fileUploadCounts.uploads })
 		.from(fileUploadCounts)
-		.where(and(eq(fileUploadCounts.userId, user.id), eq(fileUploadCounts.day, day)));
-	const hasRoom = sql`${USED_BYTES} + ${sizeBytes} <= ${STORAGE_LIMIT_BYTES}`;
-	const isUnderDailyLimit = sql`coalesce(${uploadsOfDay}, 0) < ${STUDENT_UPLOADS_PER_DAY}`;
-	const isWithinLimits = and(hasRoom, user.role === 'student' ? isUnderDailyLimit : undefined);
-	const [reserved, , [usage]] = await db.batch([
-		db
+		.where(and(eq(fileUploadCounts.userId, USER_ID), eq(fileUploadCounts.day, DAY)));
+}
+
+function reservationBy(role: UserRole): CompiledQuery<unknown> {
+	return compileQuery(() => {
+		const hasRoom = sql`${USED_BYTES} + ${SIZE_BYTES} <= ${STORAGE_LIMIT_BYTES}`;
+		const isUnderDailyLimit = sql`coalesce(${selectUploadsOfDay()}, 0) < ${STUDENT_UPLOADS_PER_DAY}`;
+		const isWithinLimits = and(hasRoom, role === 'student' ? isUnderDailyLimit : undefined);
+		const name = sql.placeholder('name');
+		const format = sql.placeholder('format');
+		const createdAt = valueFor(files.createdAt, 'createdAt');
+		return getDb()
 			.insert(files)
 			.select(
-				sql`select ${id}, ${name}, ${format}, ${sizeBytes}, 'reserved', ${user.id}, ${now.getTime()} where ${isWithinLimits}`
+				sql`select ${FILE_ID}, ${name}, ${format}, ${SIZE_BYTES}, 'reserved', ${USER_ID}, ${createdAt} where ${isWithinLimits}`
 			)
-			.returning({ id: files.id }),
-		db
-			.insert(fileUploadCounts)
-			.select(
-				sql`select ${user.id}, ${day}, 1 where exists (select 1 from ${files} where ${files.id} = ${id})`
-			)
-			.onConflictDoUpdate({
-				target: [fileUploadCounts.userId, fileUploadCounts.day],
-				set: { uploads: sql`${fileUploadCounts.uploads} + 1` }
-			}),
-		uploadsOfDay
+			.returning({ id: files.id });
+	});
+}
+
+const RESERVATION_BY: Record<UserRole, CompiledQuery<unknown>> = {
+	lecturer: reservationBy('lecturer'),
+	student: reservationBy('student')
+};
+
+const countReservation = compileQuery(() =>
+	getDb()
+		.insert(fileUploadCounts)
+		.select(
+			sql`select ${USER_ID}, ${DAY}, 1 where exists (select 1 from ${files} where ${files.id} = ${FILE_ID})`
+		)
+		.onConflictDoUpdate({
+			target: [fileUploadCounts.userId, fileUploadCounts.day],
+			set: { uploads: sql`${fileUploadCounts.uploads} + 1` }
+		})
+);
+
+const uploadsOfDay = compileQuery(selectUploadsOfDay);
+
+const markReservedAsStored = compileQuery(() =>
+	getDb()
+		.update(files)
+		.set({ state: 'stored' })
+		.where(and(eq(files.id, FILE_ID), eq(files.state, 'reserved')))
+		.returning({ id: files.id })
+);
+
+async function reserveSpace(user: SessionUser, upload: Upload, now: Date): Promise<string> {
+	const fileId = crypto.randomUUID();
+	const counted = { fileId, userId: user.id, day: wibDateOf(now) };
+	const [reserved, , usage] = await env.DB.batch<ReservationRow>([
+		RESERVATION_BY[user.role].bind({ ...upload, ...counted, createdAt: now }),
+		countReservation.bind(counted),
+		uploadsOfDay.bind(counted)
 	]);
-	if (reserved.length > 0) return id;
-	throw refusal(user.role === 'student' && (usage?.uploads ?? 0) >= STUDENT_UPLOADS_PER_DAY);
+	if (reserved?.results.length) return fileId;
+	const uploads = usage?.results[0]?.uploads ?? 0;
+	throw refusal(user.role === 'student' && uploads >= STUDENT_UPLOADS_PER_DAY);
 }
 
 async function orDiscard<T>(fileId: string, step: () => Promise<T>): Promise<T> {
@@ -160,11 +196,7 @@ async function assertStoredContent(fileId: string, upload: Upload): Promise<void
 }
 
 async function markStored(fileId: string): Promise<void> {
-	const stored = await getDb()
-		.update(files)
-		.set({ state: 'stored' })
-		.where(and(eq(files.id, fileId), eq(files.state, 'reserved')))
-		.returning({ id: files.id });
+	const stored = await markReservedAsStored.execute({ fileId });
 	if (stored.length === 0) throw new Error('The reservation of this upload is gone');
 }
 

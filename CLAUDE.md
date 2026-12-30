@@ -75,6 +75,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - Migrations live in `drizzle/`. After changing `src/lib/server/db/schema.ts`, make one with `npx drizzle-kit generate --name <name>`. Vitest applies them when the folder exists. A local server needs `cf d1 migrations apply <local id from cloudflare.config.ts> --dir drizzle --local`, with `--persist-to .cloudflare/state-e2e` inside the `preview:e2e` script for browser tests.
 - Never run `cf d1` without `--local`, `cf deploy` or `npm run deploy:backup`, unless the owner asked for it: all reach the real Cloudflare account.
 - `violationOf(error)` from `#lib/server/catalog.ts` answers `unique`, `foreign_key` or `null` for a failed Drizzle query.
+- A query on the path of file upload or download goes through `compileQuery` from `#lib/server/db/compiled-query.ts`, because building SQL text took over half the CPU time of the app code in an upload. Write it once at module level with `sql.placeholder(name)`, or `valueFor(column, name)` for a timestamp in a condition or in `sql` text; then call `execute(values)`, or `bind(values)` inside `env.DB.batch`, whose rows stay raw. Other queries use `getDb()` directly.
 
 ## Files and materials
 
