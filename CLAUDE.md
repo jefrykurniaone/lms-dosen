@@ -1,0 +1,107 @@
+# lms-dosen
+
+A web app for one lecturer to share materials, manage assignments and publish grades. SvelteKit 3 rendered in the browser (`ssr = false`), API endpoints and D1 on one Cloudflare Worker.
+
+## Privacy
+
+This repository is public. Never write a client name, campus, city, real student number, contact detail or secret into a file, fixture, test or commit message. Sample data is fictional.
+
+## Commands
+
+| Command                 | Does                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`           | Local app with a local D1                                                                                                                                |
+| `npm run check`         | Generates types, then type-checks                                                                                                                        |
+| `npm run lint`          | Prettier and ESLint, 0 warnings. `npm run format` fixes formatting                                                                                       |
+| `npm test`              | Builds the Worker in mode `test`, runs Vitest in the Workers runtime. Fails under 80% line coverage of `src/**/*.ts`, or of `workers/backup/src/**/*.ts` |
+| `npm run build`         | Production build into `.cloudflare/output`                                                                                                               |
+| `npm run build:backup`  | Builds the backup Worker in `workers/backup`. No secret needed in the default mode                                                                       |
+| `npm run deploy:backup` | Deploys that build to the real Cloudflare account. Needs `-- --mode uji` or `produksi`                                                                   |
+| `npm run test:e2e`      | Playwright at 390 px and 1920 px against `npm run preview:e2e`. Set `E2E_PORT` when 4173 is taken                                                        |
+
+Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests the previous build.
+
+## Conventions
+
+- Code is in English. `GLOSSARY.md` maps the Indonesian domain terms to the names used in code.
+- No comments in code, except directives a tool needs. Functions stay within 40 lines and files within 300.
+- Import app modules through `#lib/...` with the file extension, for example `#lib/api-client.ts`. `$lib` does not exist in SvelteKit 3.
+- TypeScript stays on 6.0.x until `typescript-eslint` accepts a newer version.
+
+## API
+
+- Endpoints live in `src/routes/api/<plural-noun>/+server.ts` and answer with `Response.json(...)`. JSON is camelCase, timestamps are ISO 8601 UTC, and the HTTP status is honest.
+- `/api/auth/sign-in/username`, `/api/auth/sign-out` and `/api/auth/get-session` follow the Better Auth names on purpose, so the plural-noun rule does not apply to them.
+- Every error has one shape, with `fields` empty when no field is at fault:
+
+  ```json
+  {
+  	"error": {
+  		"code": "validation_failed",
+  		"message": "Request body is invalid",
+  		"status": 422,
+  		"fields": [{ "field": "username", "code": "required" }]
+  	}
+  }
+  ```
+
+- Endpoints throw and never build error responses. `src/lib/server/api-error.ts` has `ApiError`, `apiErrorForStatus(404)`, `validationFailed(fields)` and `readJson(request)`. `src/hooks.server.ts` shapes the response and logs a 5xx once, without bound query values.
+- A new server hook goes after `handle` in a `sequence`, so its thrown errors get the same shape.
+- `message` is for developers. The screen picks the user's text from `code`.
+- An import is sent in batches of `STUDENTS_PER_BATCH` from `#lib/student-import/send-batches.ts`, each stored once under (Kelas, import ID, batch number): resend a batch unchanged, or get 409 `import_batch_mismatch`.
+- The browser calls the API with `apiRequest` from `#lib/api-client.ts`. It throws `ApiRequestError` with `code`, `status` and `fields`; no answer is `network_error`, and an answer that is not JSON is `unexpected_response`.
+- SvelteKit rejects a cross-site POST, PUT, PATCH or DELETE without a JSON `content-type` before any hook runs. Tests send `content-type: application/json` on those methods.
+
+## Sign-in and secrets
+
+- `requireSession(request.headers)` from `#lib/server/auth.ts` returns the signed-in user or throws 401 `unauthenticated`. It checks neither `role` nor `mustChangePassword`.
+- `requireLecturer(headers)` from `#lib/server/access.ts` returns the signed-in lecturer, or throws 401 or 403 `forbidden`.
+- `openSection(headers, sectionId)` from `access.ts` returns `{ user, section }` for its lecturer or an actively enrolled student, else throws 404 `section_not_found`.
+- `manageSection(headers, sectionId)` is `openSection` for a change: a student who may open the Kelas gets 403.
+- Never read `accounts.password` or mount `auth.handler`, because a password may only be checked after `login-attempts.ts` has recorded the attempt. Check one with `checkPassword` and hash a new one with `storedPasswordHash`, both from `auth.ts`.
+- After a successful `checkPassword`, a password change or a new session counts only while the checked hash is still stored: put `isCurrentPasswordHash(userId, hash)` from `login-attempts.ts` in the `where` of the write. `openSession(user, hash)` does this and returns `null` if the password was replaced meanwhile, so answer that like a wrong password.
+- ESLint rejects importing `password-hash.ts`, or `getAuth`, outside `auth.ts` and tests. A new config block that sets `no-restricted-imports` or `no-restricted-syntax` replaces that fence.
+- Make an initial password with `generatePassword()` from `#lib/generated-password.ts`.
+- While `mustChangePassword` is set, a hook answers 403 `password_change_required` on every API address except the session check, logout and `/api/password-changes`. The list is in `src/lib/server/password-gate.ts`.
+- `SERVER_SECRET` needs at least 32 characters, or every API address answers 500 `server_misconfigured`. Server code reads it through `serverSecret()` from `auth.ts`.
+- A local server takes it from `.dev.vars` (copy `.dev.vars.example`, never commit it). `npm run dev` reads that file once, at start, through Node's env file: restart after a change. A value already set in the shell wins.
+- A secret starting with `insecure-test-only-` is public and works only in the test builds, which set their own.
+
+## Database
+
+- `getDb()` in `src/lib/server/db/client.ts` returns Drizzle on the `DB` binding. Bindings are declared in `cloudflare.config.ts` and typed by `npm run sync`; read them from `cloudflare:workers`.
+- Migrations live in `drizzle/`. After changing `src/lib/server/db/schema.ts`, make one with `npx drizzle-kit generate --name <name>`. Vitest applies them when the folder exists. A local server needs `cf d1 migrations apply <local id from cloudflare.config.ts> --dir drizzle --local`, with `--persist-to .cloudflare/state-e2e` inside the `preview:e2e` script for browser tests.
+- Never run `cf d1` without `--local`, `cf deploy` or `npm run deploy:backup`, unless the owner asked for it: all reach the real Cloudflare account.
+- `violationOf(error)` from `#lib/server/catalog.ts` answers `unique`, `foreign_key` or `null` for a failed Drizzle query.
+
+## Tests
+
+- A module that Vitest runs imports Paraglide messages as types only.
+- Test behaviour through the public interface, beside the source: `<name>.test.ts`. Files named `+*` belong to routes, so a route test is `<route>.test.ts` in the same folder.
+- Call an endpoint with `exports.default!.fetch('https://lms.example/api/...')` and read D1 through `env.DB`, both from `cloudflare:workers`.
+- `test/setup.ts` empties every binding and reapplies the migrations before each test.
+- `test/setup.ts` also exports `send`, `signIn`, `issueLink`, `createLecturer`, `count`, `everyStoredValue` and sample values such as `ORIGIN` and `SAMPLE_KEY`. A new table goes into its `TABLES`, which `everyStoredValue` reads.
+- For signed-in accounts and Kelas data, `test/setup.ts` has `createAccount`, `createRecord`, `createSampleSection` and `enroll`.
+- Browser tests live in `e2e/*.spec.ts`. They share one D1 in `.cloudflare/state-e2e`, which is recreated on every run.
+- Call `expectAccessible(page)` from `e2e/axe.ts` for every screen and open dialog. It checks WCAG 2.2 AA in light and dark mode.
+- Below 768 px a signed-in header keeps its account controls, language and mode in a burger panel: reach them with the helpers in `e2e/header.ts`, never with `isVisible()` on the control itself.
+
+## Screens
+
+- Every user-facing string, `aria-label` included, is a message in both `messages/id.json` and `messages/en.json`, used as `m.key()` from `#lib/paraglide/messages.js`. Indonesian is the default.
+- Light mode is the default and ignores the system preference. Dark mode is the `dark` class on `<html>`, managed by `#lib/theme.svelte.ts`.
+- `+layout.svelte` owns the header, the `<main>` element and the toaster. A page adds one `h1`, a `<title>` and its own width. Show a toast with `toast` from `svelte-sonner`.
+- Every `toast.error` passes `{ duration: Number.POSITIVE_INFINITY }`, so it stays until closed; a message that can repeat also passes a fixed `id`.
+- Colours are the tokens in `src/app.css`:
+
+  | Token                            | Use                                         |
+  | -------------------------------- | ------------------------------------------- |
+  | `background`, `card`             | Page and panel                              |
+  | `foreground`, `muted-foreground` | Text and secondary text                     |
+  | `border`                         | Separators only                             |
+  | `input`                          | Borders of inputs and buttons, 3:1 contrast |
+  | `brand`                          | Links, selection and focus                  |
+  | `destructive`                    | Warnings and errors                         |
+
+- `src/lib/components/ui/` comes from the shadcn-svelte generator, then its strings, borders and focus rings were adapted. Do not regenerate a file with `--overwrite`.
+- WCAG 2.2 AA: text 4.5:1, controls 3:1, visible focus, everything by keyboard, targets of at least 24 px, a label on every input, readable at 320 px.

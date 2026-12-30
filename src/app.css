@@ -1,0 +1,98 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn-svelte/tailwind.css';
+@import '@fontsource-variable/ibm-plex-sans';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+	color-scheme: light;
+	--radius: 0.625rem;
+	--background: light-dark(#f3f4f5, #1d1e20);
+	--foreground: light-dark(#14171a, #dcdddf);
+	--card: light-dark(#ffffff, #262729);
+	--card-foreground: var(--foreground);
+	--popover: var(--card);
+	--popover-foreground: var(--foreground);
+	--primary: var(--foreground);
+	--primary-foreground: var(--card);
+	--secondary: var(--muted);
+	--secondary-foreground: var(--foreground);
+	--muted: light-dark(#e9ecef, #37393c);
+	--muted-foreground: light-dark(#59616a, #a9abaf);
+	--accent: light-dark(#edf1fd, #313337);
+	--accent-foreground: var(--foreground);
+	--brand: light-dark(#1546c9, #a9bbe3);
+	--brand-foreground: light-dark(#ffffff, #1f2430);
+	--destructive: light-dark(#b3261e, #e3aaa3);
+	--border: light-dark(#e2e5e8, #37393c);
+	--input: light-dark(#7d858d, #85888d);
+	--ring: var(--brand);
+	--sidebar: var(--background);
+	--sidebar-foreground: var(--foreground);
+	--sidebar-accent: var(--muted);
+	--sidebar-accent-foreground: var(--foreground);
+	--sidebar-border: var(--border);
+	--sidebar-ring: var(--ring);
+}
+
+.dark {
+	color-scheme: dark;
+}
+
+@theme inline {
+	--font-sans: 'IBM Plex Sans Variable', sans-serif;
+	--color-sidebar-ring: var(--sidebar-ring);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar: var(--sidebar);
+	--color-ring: var(--ring);
+	--color-input: var(--input);
+	--color-border: var(--border);
+	--color-brand: var(--brand);
+	--color-brand-foreground: var(--brand-foreground);
+	--color-destructive: var(--destructive);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-accent: var(--accent);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-muted: var(--muted);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-secondary: var(--secondary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-primary: var(--primary);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-popover: var(--popover);
+	--color-card-foreground: var(--card-foreground);
+	--color-card: var(--card);
+	--color-foreground: var(--foreground);
+	--color-background: var(--background);
+	--radius-sm: calc(var(--radius) * 0.6);
+	--radius-md: calc(var(--radius) * 0.8);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 1.4);
+	--radius-2xl: calc(var(--radius) * 1.8);
+	--radius-3xl: calc(var(--radius) * 2.2);
+	--radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+	*,
+	::before,
+	::after {
+		@apply border-border outline-ring;
+	}
+
+	:focus-visible {
+		@apply outline-2 outline-offset-2;
+	}
+
+	html {
+		@apply font-sans;
+	}
+
+	body {
+		@apply bg-background text-foreground;
+	}
+}
