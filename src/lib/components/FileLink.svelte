@@ -18,7 +18,7 @@
 			{#if file.format === 'pdf'}
 				<a
 					href={resolve('/sections/[sectionId]/files/[fileId]', { sectionId, fileId: file.id })}
-					class="text-brand underline underline-offset-4"
+					class="inline-block min-h-6 text-brand underline underline-offset-4"
 				>
 					{file.name}
 				</a>
