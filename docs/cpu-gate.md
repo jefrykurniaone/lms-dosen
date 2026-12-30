@@ -2,6 +2,8 @@
 
 The free plan stops a request that uses too much CPU time (Error 1102). Before more features are built, sign-in and session check are measured on the real Cloudflare servers.
 
+File upload and download have a rule of their own, in [File upload and download](#file-upload-and-download). Everything before that section is about sign-in and session check.
+
 ## Threshold
 
 Each of the two operations is sent 500 times. It passes only when all of these hold:
@@ -116,3 +118,93 @@ The windows were 08:35 to 09:01 and 09:05 to 09:31 UTC. No recorded invocation e
 After seeing these figures, the owner accepted the p99 of the recorded requests as passing the gate. The CPU time of the 12 unrecorded requests is unknown. The limit stayed at 8 ms, and the rule in the script did not change.
 
 The lost rows were scattered over both windows and did not appear in a later query. At about 1.2% lost, the rule cannot give a verdict for any number of requests, because a p99 leaves room for 1%. Settle that before measuring again.
+
+## File upload and download
+
+A file of 25 MB passes through the Worker in both directions. `scripts/measure-files.ts` measures what that costs on the real servers.
+
+### Rule
+
+Set by the owner on 2026-12-30. Upload and download are judged apart, and each passes only when all of these hold:
+
+- 100 requests were sent and all got the expected answer,
+- Cloudflare stopped none of them,
+- at least **95** are recorded in the analytics, and
+- at most **2** of the recorded ones are above **8 ms** of CPU time.
+
+With fewer than 95 recorded, or with other traffic, there is no verdict, and no verdict is not a pass. The rule is in `scripts/file-cpu-verdict.ts`. No option changes it. It does not change the rule for sign-in above.
+
+### Method
+
+| Operation | Request                                                  | Answer that counts                        |
+| --------- | -------------------------------------------------------- | ----------------------------------------- |
+| Upload    | `POST /api/sections/{sectionId}/files` with a sample PDF | 201 with a file id and 25,000,000 bytes   |
+| Download  | `GET /api/sections/{sectionId}/files/{fileId}`           | 200, read to the end, of 25,000,000 bytes |
+
+The script:
+
+1. Prints what it is about to send and how long that takes.
+2. Runs one analytics query, signs in once and reads the material list of the Kelas. A wrong token, password or Kelas, or a Worker without the material endpoint, stops it before any file is sent.
+3. Sends 100 uploads one at a time, starting them at least 3 seconds apart, in a window that starts on a 5-minute boundary. After the PDF header the bytes are random, so nothing on the way can compress them.
+4. Waits until the upload window has ended, deletes all uploaded files but one, and makes one material from that one. Neither is in a window.
+5. Downloads that file 100 times in a window of its own.
+6. Reads the analytics of both windows as for sign-in: every 30 seconds until all 100 have their row, or until 15 minutes after the end of the window. A window lasts as long as the requests in it did.
+
+One file request may take up to 5 minutes, which needs about 0.7 Mbit/s. A request that takes longer is given up on, and then there is no verdict, unless something else already fails the run.
+
+### Run it
+
+Needed:
+
+- The test environment, deployed with its file bucket and all migrations ([deploy.md](deploy.md#test-environment)).
+- A lecturer account that has a password, and a Kelas of that lecturer made for this measurement. Its id is the last part of the address of the Kelas page.
+- The analytics token described in [Run it](#run-it) above.
+- At least 2.5 GB free in the file storage of the app, and a connection that can carry 2.5 GB in each direction.
+- No other traffic to the Worker while it runs.
+
+```bash
+read -rs MEASURE_PASSWORD && export MEASURE_PASSWORD    # the account's password
+read -rs analytics_token                                # the analytics token
+
+CLOUDFLARE_API_TOKEN="$analytics_token" CLOUDFLARE_ACCOUNT_ID=<account id> \
+  node scripts/measure-files.ts \
+  --origin https://lms-dosen-uji.<subdomain>.workers.dev \
+  --worker lms-dosen-uji \
+  --username <username> \
+  --section <Kelas id>
+
+unset MEASURE_PASSWORD analytics_token
+```
+
+At 10 Mbit/s in each direction, sending takes about 67 minutes, and the waits for the windows and the analytics add at most 27. A slower connection takes longer.
+
+**What stays behind.** One material and its file of 25 MB, which the script names. Remove them after the measurement, because the free 10 GB of R2 is shared by the whole account.
+
+**When a run breaks off.** The script deletes the uploads it has not used and prints the ids of those it could not delete. Stopped with Ctrl-C, or by closing the terminal, it only prints the ids. An upload that got no answer may still have stored a file that the script cannot name; the app removes it at an upload more than 24 hours later.
+
+### Read the result
+
+For each operation the script prints the window, the requests sent, answered and given up on, the recorded ones with their p50, p99 and slowest CPU time, how many were above 8 ms, and `PASS`, `FAIL` or `NO VERDICT` with its reasons. It ends with `File CPU gate:`, which is `FAIL` when one operation failed, otherwise `NO VERDICT` when one has no verdict or was not measured. The exit code is 0 for `PASS` and 1 for everything else.
+
+| Verdict      | Reason                                        | Meaning                                                  |
+| ------------ | --------------------------------------------- | -------------------------------------------------------- |
+| `FAIL`       | requests did not get the expected answer      | Find out why first: a broken connection reads like this  |
+| `FAIL`       | invocations were stopped by Cloudflare        | The gate failed                                          |
+| `FAIL`       | invocations did not succeed                   | A recorded status other than `success`                   |
+| `FAIL`       | recorded above 8 ms                           | 3 or more, so the gate failed                            |
+| `NO VERDICT` | requests took longer than the script waits    | The connection is too slow or broke                      |
+| `NO VERDICT` | only some recorded, at least 95 are needed    | Too many rows lost. Run both again                       |
+| `NO VERDICT` | other traffic                                 | Something else called the Worker, or two calls in 1 s    |
+| `NO VERDICT` | no analytics query was answered               | Check the token, the account id and the network          |
+| `NO VERDICT` | `download not measured`, printed before these | No upload gave a file, or the material could not be made |
+
+Other traffic and an unanswered query give `NO VERDICT` whatever else is listed. Otherwise a `FAIL` reason wins over too few recorded rows. When the gate fails, the run stops and the owner decides, as for sign-in.
+
+### Results
+
+**Not measured yet.** The orchestrator fills this in after the run on the test environment.
+
+| Operation | Answered | Recorded | p50 of the recorded | p99 of the recorded | Recorded above 8 ms | Slowest recorded |
+| --------- | -------- | -------- | ------------------- | ------------------- | ------------------- | ---------------- |
+| Upload    |          |          |                     |                     |                     |                  |
+| Download  |          |          |                     |                     |                     |                  |
