@@ -18,6 +18,7 @@ const EMPTY = 'Belum ada materi.';
 
 const LECTURER_PAGES = [
 	{ link: 'Materi', path: '', heading: 'Materi', title: 'Materi' },
+	{ link: 'Tugas', path: '/assignments', heading: 'Tugas', title: 'Tugas' },
 	{ link: 'Mahasiswa', path: '/students', heading: 'Mahasiswa', title: 'Mahasiswa' },
 	{ link: 'Pengaturan', path: '/settings', heading: 'Ubah nama kelas', title: 'Pengaturan' }
 ];
@@ -137,7 +138,7 @@ test('a student gets the materials, the class details and no settings', async ({
 	await page.goto('/');
 	await page.getByRole('link', { name: section.course }).click();
 	await expectMaterials(page, section);
-	await expect(menuOf(page).getByRole('link')).toHaveText(['Materi']);
+	await expect(menuOf(page).getByRole('link')).toHaveText(['Materi', 'Tugas']);
 	await expect(page.getByRole('heading', { name: 'Rincian Kelas' })).toBeVisible();
 	await expectAccessible(page);
 
