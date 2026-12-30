@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cfArguments, type LinkTarget } from '../scripts/lecturer-link.ts';
 import type { SqlStatement } from '../src/lib/server/setup-links.ts';
 import { expectAccessible } from './axe.ts';
@@ -20,6 +20,12 @@ const SHOWN_BYTES = 7_250_000_000;
 const NARROWEST_WIDTH = 320;
 const NARROW_HEIGHT = 640;
 const SETTLE_MS = 300;
+const WARNING_GAP = 16;
+const SAMPLE_FILE = {
+	name: 'contoh.pdf',
+	mimeType: 'application/pdf',
+	buffer: Buffer.from('%PDF-1.7\n')
+};
 const TITLE = 'Peringatan ruang file';
 const ADD_FILE = `insert into files (id, name, format, size_bytes, state, uploaded_by, created_at) select ?, 'contoh.pdf', 'pdf', ?, 'attached', id, ? from users where role = 'lecturer' limit 1`;
 
@@ -103,7 +109,68 @@ async function expectFits(page: Page) {
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 }
 
+function gapsAroundWarning(page: Page) {
+	return page.locator('div[role="status"]:has(+ nav)').evaluate((region) => {
+		const above = region.previousElementSibling!.getBoundingClientRect().bottom;
+		const below = region.nextElementSibling!.getBoundingClientRect().top;
+		const box = region.firstElementChild?.getBoundingClientRect();
+		if (!box) return { empty: below - above };
+		return { top: box.top - above, bottom: below - box.bottom };
+	});
+}
+
+async function pixelAt(bar: Locator, share: number) {
+	const box = (await bar.boundingBox())!;
+	const clip = { x: box.x + box.width * share, y: box.y + box.height / 2, width: 1, height: 1 };
+	const png = await bar.page().screenshot({ clip });
+	return bar.evaluate(async (_, base64) => {
+		const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+		const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+		const canvas = new OffscreenCanvas(1, 1).getContext('2d')!;
+		canvas.drawImage(bitmap, 0, 0);
+		return [...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+	}, png.toString('base64'));
+}
+
+function tokenColour(bar: Locator, token: string) {
+	return bar.evaluate((element, name) => {
+		const probe = document.createElement('i');
+		element.parentNode!.appendChild(probe);
+		probe.style.color = `var(${name})`;
+		const { color } = getComputedStyle(probe);
+		probe.remove();
+		return color.match(/\d+/g)!.map(Number);
+	}, token);
+}
+
+async function expectBrandFill(bar: Locator) {
+	await bar.evaluate((element: HTMLProgressElement) => (element.value = element.max / 2));
+	for (const isDark of [false, true]) {
+		await bar.page().evaluate((shouldBeDark) => {
+			document.documentElement.classList.toggle('dark', shouldBeDark);
+		}, isDark);
+		expect(await pixelAt(bar, 1 / 4)).toEqual(await tokenColour(bar, '--brand'));
+		expect(await pixelAt(bar, 3 / 4)).toEqual(await tokenColour(bar, '--muted'));
+	}
+}
+
 test.afterEach(removeAddedFiles);
+
+test('the warning keeps the same space above and below and none when absent', async ({ page }) => {
+	await signInAsNewLecturer(page);
+	const section = await createSampleSection(page);
+	const menu = page.getByRole('navigation', { name: 'Menu Kelas' });
+	await visit(page, `/sections/${section.id}`);
+	await expect(menu).toBeVisible();
+	await expectNoWarning(page);
+	expect(await gapsAroundWarning(page)).toEqual({ empty: 0 });
+
+	await fillStorageTo(page, SHOWN_BYTES);
+	await visit(page, `/sections/${section.id}`);
+	await expect(menu).toBeVisible();
+	await expect(warningOf(page)).toBeVisible();
+	expect(await gapsAroundWarning(page)).toEqual({ top: WARNING_GAP, bottom: WARNING_GAP });
+});
 
 test('the warning starts at exactly 7 GB', async ({ page }) => {
 	await signInAsNewLecturer(page);
@@ -213,4 +280,14 @@ test('a student sees no warning and never asks for it', async ({ page }) => {
 		await expectNoWarning(page);
 	}
 	expect(calls).toEqual([]);
+});
+
+test('the upload progress is filled with the brand colour in both modes', async ({ page }) => {
+	await signInAsNewLecturer(page);
+	const section = await createSampleSection(page);
+	await page.route('**/files?*', () => {});
+	await page.goto(`/sections/${section.id}`);
+	await page.getByRole('button', { name: 'Tambah materi' }).click();
+	await page.getByRole('dialog').locator('input[type="file"]').setInputFiles(SAMPLE_FILE);
+	await expectBrandFill(page.getByRole('progressbar'));
 });
