@@ -210,7 +210,7 @@ Other traffic and an unanswered query give `NO VERDICT` whatever else is listed.
 
 ### Results
 
-#### 2026-12-31, test environment: upload of 25 MB still failed the rule
+#### 2026-12-31, test environment: upload of 25 MB still failed the rule, accepted by the owner
 
 Measured again at commit 609b234, after the SQL text of these requests was built once instead of on every request. Both sizes went out in one series, 25 MB first. The order, and that only 25 MB decides, were set before any figure was known.
 
@@ -224,6 +224,8 @@ Measured again at commit 609b234, after the SQL text of these requests was built
 The windows were 17:55 to 18:09, 18:15 to 18:24, 18:25 to 18:31 and 18:35 to 18:41 UTC on 2026-12-30. Cloudflare stopped none of the 400 requests. The CPU time of the 6 unrecorded ones is unknown.
 
 Of the uploads of 25 MB, 3 were above 10 ms. Two of the five above 8 ms were the first and the fourth recorded one, soon after the deploy. The p50 of an upload of 25 MB was 0.85 ms above that of 5 MB, less than the 1 ms that was set beforehand as the sign that size matters. Why only the larger uploads had slow ones is not settled: the size and the earlier start both differ. Sizes between 5 and 25 MB were not measured.
+
+The rule was not met: 5 of the 100 uploads of 25 MB were recorded above 8 ms, and it allows 2. After seeing these figures, the owner accepted the result and kept the file limit at 25 MB. The rule itself did not change. Cloudflare [allows a Worker to run over its limit infrequently](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) and stops one that does so consistently, so a large upload may now and then fail and have to be sent again.
 
 #### 2026-12-30, test environment: upload failed the rule, download passed
 
