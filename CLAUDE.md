@@ -109,6 +109,7 @@ POST   /api/sections/{sectionId}/materials           { "title", "fileId" }   -> 
 
 ## Screens
 
+- Times are stored in UTC, and typed and shown in WIB whatever the device's time zone, through `#lib/wib-time.ts`. A deadline is typed to the minute and lasts to the end of it.
 - Every user-facing string, `aria-label` included, is a message in both languages, in `messages/{id,en}.json` or a feature file below, used as `m.key()` from `#lib/paraglide/messages.js`. Indonesian is the default.
 - Texts of a feature go in `messages/{id,en}/<feature>.json`: `materials`, `files`, `storage`, `assignments`, `groups` or `submissions`. Every key starts with its feature name, such as `materials_empty`, because the same key in two files overwrites one of them without a warning. A new file also goes into `pathPattern` in `project.inlang/settings.json`.
 - Light mode is the default and ignores the system preference. Dark mode is the `dark` class on `<html>`, managed by `#lib/theme.svelte.ts`.
