@@ -14,7 +14,18 @@
 
 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
 	<div class="min-w-0 flex-1 basis-40">
-		<p class="wrap-anywhere">{file.name}</p>
+		<p class="wrap-anywhere">
+			{#if file.format === 'pdf'}
+				<a
+					href={resolve('/sections/[sectionId]/files/[fileId]', { sectionId, fileId: file.id })}
+					class="text-brand underline underline-offset-4"
+				>
+					{file.name}
+				</a>
+			{:else}
+				{file.name}
+			{/if}
+		</p>
 		<p class="text-muted-foreground">
 			{m.files_details({
 				format: file.format.toUpperCase(),

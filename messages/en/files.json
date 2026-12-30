@@ -24,5 +24,20 @@
 	"files_problem_daily_limit": "You have reached the upload limit for today. Try again tomorrow.",
 	"files_problem_storage_full": "The file storage of the app is full, so this file cannot be stored.",
 	"files_problem_too_slow": "The upload took too long and was stopped. Try again on a faster connection.",
-	"files_problem_network": "The upload was interrupted. Check your internet connection, then try again."
+	"files_problem_network": "The upload was interrupted. Check your internet connection, then try again.",
+	"files_viewer_title": "{name}, {section} | LMS",
+	"files_viewer_unnamed": "File",
+	"files_viewer_loading": "Loading PDF…",
+	"files_viewer_missing": "File not found",
+	"files_viewer_not_pdf": "This file is not a PDF, so it is not shown here. Download it to open it.",
+	"files_viewer_password": "This PDF is locked with a password, so it cannot be shown here. Download it, then open it with its password.",
+	"files_viewer_damaged": "This PDF is damaged, so it cannot be shown. Download it to try another app.",
+	"files_viewer_unsupported": "This PDF cannot be shown in this browser, perhaps because the browser is too old. Update the browser, or download the file.",
+	"files_viewer_failed": "The file could not be loaded. Check your internet connection, then try again.",
+	"files_viewer_toolbar": "PDF tools",
+	"files_viewer_area": "PDF content",
+	"files_zoom_in": "Zoom in",
+	"files_zoom_out": "Zoom out",
+	"files_zoom_level": "Zoom",
+	"files_page_of": "Page {page} of {total}"
 }

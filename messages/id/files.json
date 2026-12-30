@@ -24,5 +24,20 @@
 	"files_problem_daily_limit": "Batas unggahan hari ini sudah tercapai. Coba lagi besok.",
 	"files_problem_storage_full": "Ruang file aplikasi sudah penuh, jadi file ini tidak bisa disimpan.",
 	"files_problem_too_slow": "Unggahan terlalu lama, jadi dihentikan. Coba lagi dengan sambungan yang lebih cepat.",
-	"files_problem_network": "Unggahan terputus. Periksa internet Anda, lalu coba lagi."
+	"files_problem_network": "Unggahan terputus. Periksa internet Anda, lalu coba lagi.",
+	"files_viewer_title": "{name}, {section} | LMS",
+	"files_viewer_unnamed": "File",
+	"files_viewer_loading": "Memuat PDF…",
+	"files_viewer_missing": "File tidak ditemukan",
+	"files_viewer_not_pdf": "File ini bukan PDF, jadi tidak ditampilkan di sini. Unduh untuk membukanya.",
+	"files_viewer_password": "PDF ini dikunci dengan kata sandi, jadi tidak bisa ditampilkan di sini. Unduh, lalu buka dengan kata sandinya.",
+	"files_viewer_damaged": "PDF ini rusak, jadi tidak bisa ditampilkan. Unduh untuk mencoba membukanya di aplikasi lain.",
+	"files_viewer_unsupported": "PDF ini tidak bisa ditampilkan di browser ini, mungkin karena browsernya terlalu lama. Perbarui browser, atau unduh file ini.",
+	"files_viewer_failed": "File gagal dimuat. Periksa internet Anda, lalu coba lagi.",
+	"files_viewer_toolbar": "Alat PDF",
+	"files_viewer_area": "Isi PDF",
+	"files_zoom_in": "Perbesar",
+	"files_zoom_out": "Perkecil",
+	"files_zoom_level": "Perbesaran",
+	"files_page_of": "Halaman {page} dari {total}"
 }
