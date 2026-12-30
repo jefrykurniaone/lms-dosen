@@ -29,6 +29,7 @@ jobs:
           cache: npm
 
       - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
       - run: npm run check
       - run: npm run lint
       - run: npm test
@@ -47,11 +48,33 @@ jobs:
           if [ -n "$SONAR_TOKEN" ]; then
             echo "has-token=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning title=SonarCloud skipped::SONAR_TOKEN is not available, so coverage was not uploaded."
+            echo "::warning title=SonarCloud skipped::SONAR_TOKEN is not available, so coverage was not uploaded and the quality gate was not checked."
           fi
 
-      - name: Send coverage to SonarCloud
+      - name: Send coverage to SonarCloud and wait for the quality gate
         if: steps.sonar.outputs.has-token == 'true'
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        with:
+          args: -Dsonar.qualitygate.wait=true
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  webkit:
+    name: Phone in WebKit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Install the browser
+        run: node_modules/.bin/playwright install --with-deps webkit
+      - run: npm run test:e2e:webkit

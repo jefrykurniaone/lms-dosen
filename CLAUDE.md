@@ -8,16 +8,17 @@ This repository is public. Never write a client name, campus, city, real student
 
 ## Commands
 
-| Command                 | Does                                                                                                                                                     |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`           | Local app with a local D1                                                                                                                                |
-| `npm run check`         | Generates types, then type-checks                                                                                                                        |
-| `npm run lint`          | Prettier and ESLint, 0 warnings. `npm run format` fixes formatting                                                                                       |
-| `npm test`              | Builds the Worker in mode `test`, runs Vitest in the Workers runtime. Fails under 80% line coverage of `src/**/*.ts`, or of `workers/backup/src/**/*.ts` |
-| `npm run build`         | Production build into `.cloudflare/output`                                                                                                               |
-| `npm run build:backup`  | Builds the backup Worker in `workers/backup`. No secret needed in the default mode                                                                       |
-| `npm run deploy:backup` | Deploys that build to the real Cloudflare account. Needs `-- --mode uji` or `produksi`                                                                   |
-| `npm run test:e2e`      | Playwright at 390 px and 1920 px against `npm run preview:e2e`. Set `E2E_PORT` when 4173 is taken                                                        |
+| Command                   | Does                                                                                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`             | Local app with a local D1                                                                                                                                |
+| `npm run check`           | Generates types, then type-checks                                                                                                                        |
+| `npm run lint`            | Prettier and ESLint, 0 warnings. `npm run format` fixes formatting                                                                                       |
+| `npm test`                | Builds the Worker in mode `test`, runs Vitest in the Workers runtime. Fails under 80% line coverage of `src/**/*.ts`, or of `workers/backup/src/**/*.ts` |
+| `npm run build`           | Production build into `.cloudflare/output`                                                                                                               |
+| `npm run build:backup`    | Builds the backup Worker in `workers/backup`. No secret needed in the default mode                                                                       |
+| `npm run deploy:backup`   | Deploys that build to the real Cloudflare account. Needs `-- --mode uji` or `produksi`                                                                   |
+| `npm run test:e2e`        | Playwright at 390 px and 1920 px against `npm run preview:e2e`. Set `E2E_PORT` when 4173 is taken                                                        |
+| `npm run test:e2e:webkit` | The same tests at 390 px in WebKit, over HTTPS. Runs in CI, because Playwright has no WebKit for Fedora                                                  |
 
 Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests the previous build.
 
@@ -27,6 +28,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - No comments in code, except directives a tool needs. Functions stay within 40 lines and files within 300.
 - Import app modules through `#lib/...` with the file extension, for example `#lib/api-client.ts`. `$lib` does not exist in SvelteKit 3.
 - TypeScript stays on 6.0.x until `typescript-eslint` accepts a newer version.
+- `main` takes changes only through a pull request with green checks. The owner can bypass this rule; an agent never does, even when signed in as the owner.
 
 ## API
 

@@ -145,7 +145,7 @@ A variable is not masked, so the database id appears in the logs of the workflow
 
 ### What the workflow does
 
-`.github/workflows/deploy.yml` starts when the `CI` workflow has succeeded for a push to `main`. It checks out the commit that CI checked, builds mode `produksi`, applies the new migrations and deploys. It stops before changing anything when the variable is missing or the build fails, and it does not deploy when a migration fails. One deploy runs at a time and is never cancelled.
+`.github/workflows/deploy.yml` starts when the `CI` workflow has succeeded for a push to `main`, so a red quality gate or a new advisory of level high or critical in `npm audit` also holds back the deploy. It checks out the commit that CI checked, builds mode `produksi`, applies the new migrations and deploys. It stops before changing anything when the variable is missing or the build fails, and it does not deploy when a migration fails. One deploy runs at a time and is never cancelled.
 
 After the app is deployed, a second job, **Deploy the backup Worker**, builds and deploys the backup Worker. When that job fails, the app stays deployed and the run is red. Its first deploy is by hand, as in [backup-restore.md](backup-restore.md#set-up-once-for-each-environment).
 

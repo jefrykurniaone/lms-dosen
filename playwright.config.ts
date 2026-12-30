@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = process.env.E2E_PORT ?? '4173';
+export const PORT = process.env.E2E_PORT ?? '4173';
 const ORIGIN = `http://localhost:${PORT}`;
-const SERVER_START_TIMEOUT_MS = 120_000;
+export const SERVER_START_TIMEOUT_MS = 120_000;
+export const PHONE_VIEWPORT = { width: 390, height: 844 };
 const isCi = Boolean(process.env.CI);
 
 export default defineConfig({
@@ -20,7 +21,7 @@ export default defineConfig({
 	projects: [
 		{
 			name: 'phone',
-			use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true }
+			use: { ...devices['Desktop Chrome'], viewport: PHONE_VIEWPORT, hasTouch: true }
 		},
 		{
 			name: 'desktop',
