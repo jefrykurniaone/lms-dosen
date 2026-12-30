@@ -226,6 +226,26 @@ test('a group is renamed and deleted, and a failed change is said aloud', async 
 	await expectChoice(page, students[1]!, 'Belum punya kelompok');
 });
 
+test('a choice made while the one before is still saving is kept', async ({ page }) => {
+	const { section, students } = await openClass(page, 2);
+	const { address, api } = await addAssignment(page, section, 'Esai Logika');
+	await addGroup(page, api, 'Kelompok 1');
+	await page.goto(address);
+	const gate = Promise.withResolvers<void>();
+	await page.route('**/group-memberships/*', async (route) => {
+		await gate.promise;
+		await route.continue();
+	});
+	await press(page, choiceOf(page, students[0]!), 'ArrowDown', 'Tab');
+	await expect(choiceOf(page, students[1]!)).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	gate.resolve();
+	await expect(heading(page, 'Kelompok 1 (1)')).toBeVisible();
+	await expectChoice(page, students[1]!, 'Kelompok 1');
+	await page.keyboard.press('Tab');
+	await expect(heading(page, 'Kelompok 1 (2)')).toBeVisible();
+});
+
 test('the groups fit the narrowest width', async ({ page }) => {
 	await page.setViewportSize({ width: NARROWEST_WIDTH, height: NARROW_HEIGHT });
 	const { section, students } = await openClass(page, 1);

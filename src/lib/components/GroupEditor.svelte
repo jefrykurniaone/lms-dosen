@@ -271,9 +271,9 @@
 				/>
 				<Button type="submit" variant="outline">{m.groups_add()}</Button>
 			</div>
-			{#if nameProblem}
-				<p id="{id}-new-name-problem" class="text-destructive">{nameProblem}</p>
-			{/if}
+			<p id="{id}-new-name-problem" role="alert" class="text-destructive empty:hidden">
+				{nameProblem}
+			</p>
 		</form>
 		<GroupCopyDialog
 			{sectionId}
