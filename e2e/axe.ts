@@ -6,8 +6,15 @@ const WCAG_22_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 async function useMode(page: Page, isDark: boolean) {
 	await page.evaluate((shouldBeDark) => {
 		document.documentElement.classList.toggle('dark', shouldBeDark);
-		for (const animation of document.getAnimations()) {
-			if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+		const unfinished = () =>
+			document
+				.getAnimations()
+				.filter(
+					({ effect, playState }) =>
+						playState !== 'finished' && effect?.getComputedTiming().endTime !== Infinity
+				);
+		for (let found = unfinished(); found.length > 0; found = unfinished()) {
+			for (const animation of found) animation.finish();
 		}
 	}, isDark);
 }
