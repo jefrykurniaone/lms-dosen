@@ -51,6 +51,7 @@
 	let task: UploadTask | null = null;
 
 	const shownError = $derived(problem ? '' : error);
+	const isRetryable = $derived(problem !== null && isWorthRetrying(problem));
 	const maximumSize = $derived(formatFileSize(maximumBytes, getLocale()));
 	const shown = $derived.by(() => {
 		if (file) return { name: file.name, sizeBytes: file.sizeBytes };
@@ -196,7 +197,9 @@
 		{/if}
 	</div>
 	{#if problem}
-		<p id="{id}-unsaved">{m.files_not_saved()}</p>
+		<p id="{id}-unsaved">
+			{isRetryable ? m.files_not_saved() : m.files_not_saved_refused()}
+		</p>
 	{/if}
 	{#if shownError}
 		<p id="{id}-error" class="text-destructive">{shownError}</p>
@@ -214,7 +217,7 @@
 			<UploadIcon aria-hidden="true" />
 			{file ? m.files_replace() : m.files_choose()}
 		</Button>
-		{#if problem && chosen && isWorthRetrying(problem)}
+		{#if isRetryable && chosen}
 			<Button variant="outline" onclick={() => chosen && upload(chosen)}>{m.action_retry()}</Button>
 		{/if}
 		{#if file || problem}

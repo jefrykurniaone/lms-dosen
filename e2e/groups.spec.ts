@@ -17,13 +17,15 @@ const NARROWEST_WIDTH = 320;
 const NARROW_HEIGHT = 640;
 const TAB_LIMIT = 120;
 const LONG_NAME = 'panjang'.repeat(14);
+const LIST_WIDTH = 672;
+const UNSAVED = 'Belum disimpan. Tekan Enter.';
 
 test.afterEach(clearCoursework);
 
-async function post<T>(page: Page, path: string, data: object): Promise<T> {
+async function post<T>(page: Page, path: string, data: object, method = 'POST'): Promise<T> {
 	const origin = new URL(page.url()).origin;
-	const response = await page.request.post(path, { data, headers: { origin } });
-	expect(response.ok(), `POST ${path}`).toBe(true);
+	const response = await page.request.fetch(path, { method, data, headers: { origin } });
+	expect(response.ok(), `${method} ${path}`).toBe(true);
 	return (await response.json()) as T;
 }
 
@@ -83,20 +85,39 @@ async function createTwoGroups(page: Page) {
 	await expect(name).toHaveValue('Kelompok 1');
 	await press(page, name, 'Enter');
 	await expect(heading(page, 'Kelompok 1 (0)')).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: 'Kelompok 1 dibuat.' })).toBeVisible();
+	await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 	await expect(name).toHaveValue('Kelompok 2');
 	await press(page, name, 'Enter');
 	await expect(heading(page, 'Kelompok 2 (0)')).toBeVisible();
 }
 
+async function expectUnsentUntilTab(page: Page, student: SampleStudent) {
+	const sent: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().includes('/group-memberships/')) sent.push(request.method());
+	});
+	const choice = choiceOf(page, student);
+	await press(page, choice, 'ArrowDown');
+	await expect(choice).toHaveAccessibleDescription(UNSAVED);
+	await page.keyboard.press('ArrowUp');
+	await expect(page.getByText(UNSAVED)).toHaveCount(0);
+	await page.keyboard.press('ArrowDown');
+	await expectAccessible(page);
+	expect(sent).toEqual([]);
+	await page.keyboard.press('Tab');
+	await expect.poll(() => sent).toEqual(['PUT']);
+}
+
 async function placeFour(page: Page, [first, second, third, fourth]: SampleStudent[]) {
-	await press(page, choiceOf(page, first!), 'ArrowDown', 'Tab');
+	await expectUnsentUntilTab(page, first!);
 	await expect(choiceOf(page, second!)).toBeFocused();
 	await expect(heading(page, 'Belum punya kelompok (3)')).toBeVisible();
 	await press(page, choiceOf(page, second!), 'ArrowDown', 'ArrowDown', 'Tab');
 	await expect(heading(page, 'Kelompok 2 (1)')).toBeVisible();
 	await press(page, choiceOf(page, third!), 'ArrowDown', 'Enter');
 	await expect(heading(page, 'Kelompok 1 (2)')).toBeVisible();
-	await expect(choiceOf(page, third!)).toBeFocused();
+	await expect(choiceOf(page, fourth!)).toBeFocused();
 	await press(page, choiceOf(page, fourth!), 'ArrowDown', 'ArrowDown', 'Tab');
 	await expect(heading(page, 'Kelompok 2 (2)')).toBeVisible();
 	await expect(heading(page, 'Belum punya kelompok (0)')).toBeVisible();
@@ -108,11 +129,15 @@ test('two groups, four students, one move and a copy by keyboard alone', async (
 	const target = await addAssignment(page, section, 'Poster Logika');
 	await page.goto(source.address);
 	await expect(heading(page, 'Belum punya kelompok (4)')).toBeVisible();
+	const region = page.getByRole('region', { name: 'Kelompok', exact: true });
+	expect((await region.boundingBox())!.width).toBeLessThanOrEqual(LIST_WIDTH);
+	const isCoarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+	await expect(page.getByText('Dengan keyboard')).toBeVisible({ visible: !isCoarse });
 	await createTwoGroups(page);
 	await placeFour(page, students);
 	await press(page, choiceOf(page, students[0]!), 'ArrowDown', 'Enter');
 	await expect(heading(page, 'Kelompok 2 (3)')).toBeVisible();
-	await expect(choiceOf(page, students[0]!)).toBeFocused();
+	await expect(choiceOf(page, students[2]!)).toBeFocused();
 	await expectChoice(page, students[0]!, 'Kelompok 2');
 	await page.reload();
 	await expect(heading(page, 'Kelompok 2 (3)')).toBeVisible();
@@ -123,12 +148,20 @@ test('two groups, four students, one move and a copy by keyboard alone', async (
 	await expect(dialog.getByLabel('Tugas sumber')).toHaveValue(source.id);
 	await expectAccessible(page);
 	await press(page, dialog.getByRole('button', { name: 'Salin', exact: true }), 'Enter');
-	await expect(page.getByText('Kelompok disalin: 2. Dilewati')).toContainText('0 mahasiswa');
+	const copied = page.getByText('Kelompok disalin');
+	await expect(copied).toHaveText('Kelompok disalin: 2.');
 	await expect(heading(page, 'Kelompok 1 (1)')).toBeVisible();
 	await expect(heading(page, 'Kelompok 2 (3)')).toBeVisible();
 	await expect(heading(page, 'Kelompok')).toBeFocused();
 	await expect(page.getByRole('button', { name: 'Salin dari tugas lain' })).toHaveCount(0);
 	await expectAccessible(page);
+	const sql =
+		"update enrollments set status = 'removed' where student_id = (select id from users where username = ?)";
+	runSql(sql, [students[1]!.studentNumber]);
+	await page.goto((await addAssignment(page, section, 'Peta Logika')).address);
+	await page.getByRole('button', { name: 'Salin dari tugas lain' }).click();
+	await dialog.getByRole('button', { name: 'Salin', exact: true }).click();
+	await expect(copied).toHaveText(/^Kelompok disalin: 2\. Dilewati .*: 1 mahasiswa\.$/);
 });
 
 async function addGroup(page: Page, api: string, name: string): Promise<string> {
@@ -142,18 +175,18 @@ async function place(page: Page, api: string, student: SampleStudent, groupId: s
 		ungroupedStudents: { id: string; studentNumber: string }[];
 	};
 	const found = ungroupedStudents.find((other) => other.studentNumber === student.studentNumber);
-	const origin = new URL(page.url()).origin;
-	const options = { data: { groupId }, headers: { origin } };
-	const response = await page.request.put(`${api}/group-memberships/${found!.id}`, options);
-	expect(response.ok()).toBe(true);
+	await post(page, `${api}/group-memberships/${found!.id}`, { groupId }, 'PUT');
+}
+
+function runSql(sql: string, params: string[]) {
+	const target = { kind: 'local', persistTo: '.cloudflare/state-e2e' } as const;
+	execFileSync('node_modules/.bin/cf', cfArguments(target, [{ sql, params }]), { stdio: 'pipe' });
 }
 
 function submitFor(groupId: string, student: SampleStudent) {
 	const sql =
 		'insert into submissions (id, assignment_id, group_id, submitted_by, submitted_at, revision) select ?, assignment_id, id, (select id from users where username = ?), 0, 1 from assignment_groups where id = ?';
-	const statements = [{ sql, params: [randomUUID(), student.studentNumber, groupId] }];
-	const target = { kind: 'local', persistTo: '.cloudflare/state-e2e' } as const;
-	execFileSync('node_modules/.bin/cf', cfArguments(target, statements), { stdio: 'pipe' });
+	runSql(sql, [randomUUID(), student.studentNumber, groupId]);
 }
 
 async function submittedGroups(page: Page) {
@@ -173,9 +206,9 @@ test('a move out of or into a submitted group is explained first', async ({ page
 	const [member, other] = students;
 	await expect(page.getByText('Sudah ada jawaban, kelompok ini')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Hapus Kelompok 1' })).toHaveCount(0);
-	const dialog = page.getByRole('dialog', { name: `Pindahkan ${member!.name}?` });
+	const dialog = page.getByRole('dialog', { name: `Keluarkan ${member!.name} dari Kelompok 1?` });
 	await press(page, choiceOf(page, member!), 'ArrowUp', 'Tab');
-	await expect(dialog).toContainText('tetap milik kelompok asalnya');
+	await expect(dialog).toContainText('Jawaban Kelompok 1 tetap milik Kelompok 1.');
 	await expectAccessible(page);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toHaveCount(0);
@@ -184,9 +217,9 @@ test('a move out of or into a submitted group is explained first', async ({ page
 	await press(page, choiceOf(page, member!), 'ArrowUp', 'Tab');
 	await press(page, dialog.getByRole('button', { name: 'Pindahkan' }), 'Enter');
 	await expect(heading(page, 'Belum punya kelompok (2)')).toBeVisible();
-	await expect(choiceOf(page, member!)).toBeFocused();
+	await expect(heading(page, 'Kelompok 1 (0)')).toBeFocused();
 	await pick(page, other!, 'Kelompok 1');
-	const into = page.getByRole('dialog', { name: `Pindahkan ${other!.name}?` });
+	const into = page.getByRole('dialog', { name: `Pindahkan ${other!.name} ke Kelompok 1?` });
 	await into.getByRole('button', { name: 'Batal' }).click();
 	await expectChoice(page, other!, 'Belum punya kelompok');
 	await page.reload();
@@ -256,6 +289,10 @@ test('the groups fit the narrowest width', async ({ page }) => {
 	const width = () => page.evaluate(() => document.documentElement.scrollWidth);
 	expect(await width()).toBe(NARROWEST_WIDTH);
 	await expectAccessible(page);
+	await press(page, choiceOf(page, students[0]!), 'ArrowUp');
+	await expect(page.getByText(UNSAVED)).toBeVisible();
+	expect(await width()).toBe(NARROWEST_WIDTH);
+	await page.keyboard.press('ArrowDown');
 	await page.getByRole('button', { name: `Ubah nama ${LONG_NAME}` }).click();
 	await expect(page.getByRole('dialog')).toBeVisible();
 	expect(await width()).toBe(NARROWEST_WIDTH);

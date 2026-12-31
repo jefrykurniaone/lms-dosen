@@ -11,6 +11,8 @@
 	"files_remove": "Hapus file",
 	"files_removed": "File dihapus.",
 	"files_not_saved": "File ini tidak ikut tersimpan. Coba lagi, pilih file lain, atau hapus pilihannya.",
+	"files_not_saved_refused": "File ini tidak ikut tersimpan. Pilih file lain, atau hapus pilihannya.",
+	"files_save_held": "Belum disimpan. Selesaikan dulu unggahan yang bermasalah di atas.",
 	"files_details": "{format}, {size}",
 	"files_download": "Unduh",
 	"files_download_named": "Unduh {name}",

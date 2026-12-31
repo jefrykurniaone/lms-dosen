@@ -6,6 +6,7 @@
 	"groups_ungrouped_heading": "Without a group ({count})",
 	"groups_group_heading": "{name} ({count})",
 	"groups_keyboard_hint": "Each student has one group choice. With a keyboard, the choice is saved when you press Enter or move on with Tab.",
+	"groups_unsaved": "Not saved yet. Press Enter.",
 	"groups_new_name_label": "New group name",
 	"groups_default_name": "Group {number}",
 	"groups_add": "Add group",
@@ -22,8 +23,10 @@
 	"groups_delete_warning": "Its members go back to the list Without a group.",
 	"groups_deleted": "{name} deleted.",
 	"groups_has_submission": "Something has been submitted, so this group cannot be deleted.",
-	"groups_move_question": "Move {name}?",
-	"groups_move_warning": "What has been submitted stays with the group it came from. A moved student can no longer open the work of the old group, and follows the work of the new one.",
+	"groups_move_question": "Move {name} to {group}?",
+	"groups_remove_question": "Remove {name} from {group}?",
+	"groups_move_keeps": "The submission of {group} stays with {group}. {name} can no longer open it.",
+	"groups_move_joins": "{name} shares the submission that {group} has already sent.",
 	"groups_move_confirm": "Move",
 	"groups_moved": "{name}: {group}.",
 	"groups_move_failed": "{name} was not moved. {reason}",
@@ -40,5 +43,6 @@
 	"groups_copy_pending": "Copying…",
 	"groups_copy_exists": "This assignment already has groups.",
 	"groups_copy_unavailable": "That source assignment can no longer be used.",
-	"groups_copied": "Groups copied: {count}. Skipped because they were removed from the class: {skipped}."
+	"groups_copied": "Groups copied: {count}.",
+	"groups_copied_skipped": "Skipped because they were removed from the class: {skipped}."
 }

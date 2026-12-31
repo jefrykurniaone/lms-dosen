@@ -6,6 +6,7 @@
 	"groups_ungrouped_heading": "Belum punya kelompok ({count})",
 	"groups_group_heading": "{name} ({count})",
 	"groups_keyboard_hint": "Setiap mahasiswa punya satu pilihan kelompok. Dengan keyboard, pilihan disimpan saat Anda menekan Enter atau pindah dengan Tab.",
+	"groups_unsaved": "Belum disimpan. Tekan Enter.",
 	"groups_new_name_label": "Nama kelompok baru",
 	"groups_default_name": "Kelompok {number}",
 	"groups_add": "Tambah kelompok",
@@ -22,8 +23,10 @@
 	"groups_delete_warning": "Anggotanya kembali ke daftar Belum punya kelompok.",
 	"groups_deleted": "{name} dihapus.",
 	"groups_has_submission": "Sudah ada jawaban, kelompok ini tidak bisa dihapus.",
-	"groups_move_question": "Pindahkan {name}?",
-	"groups_move_warning": "Jawaban yang sudah masuk tetap milik kelompok asalnya. Mahasiswa yang dipindah tidak bisa lagi membuka jawaban kelompok lama, dan mengikuti jawaban kelompok barunya.",
+	"groups_move_question": "Pindahkan {name} ke {group}?",
+	"groups_remove_question": "Keluarkan {name} dari {group}?",
+	"groups_move_keeps": "Jawaban {group} tetap milik {group}. {name} tidak bisa lagi membukanya.",
+	"groups_move_joins": "{name} ikut memakai jawaban {group} yang sudah masuk.",
 	"groups_move_confirm": "Pindahkan",
 	"groups_moved": "{name}: {group}.",
 	"groups_move_failed": "{name} tidak jadi dipindah. {reason}",
@@ -40,5 +43,6 @@
 	"groups_copy_pending": "Menyalin…",
 	"groups_copy_exists": "Tugas ini sudah punya kelompok.",
 	"groups_copy_unavailable": "Tugas sumber itu tidak bisa dipakai lagi.",
-	"groups_copied": "Kelompok disalin: {count}. Dilewati karena sudah dikeluarkan dari Kelas: {skipped} mahasiswa."
+	"groups_copied": "Kelompok disalin: {count}.",
+	"groups_copied_skipped": "Dilewati karena sudah dikeluarkan dari Kelas: {skipped} mahasiswa."
 }

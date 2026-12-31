@@ -63,12 +63,18 @@
 	let problems = $state<Partial<Record<string, string>>>({});
 	let failure = $state('');
 	let isPending = $state(false);
+	let isHeld = $state(false);
 	let isGone = false;
 
 	const uploadingSlot = $derived(slots.findIndex((slot) => slot.isUploading));
 	const isUploading = $derived(uploadingSlot >= 0);
 	const problemSlot = $derived(Math.max(0, uploadingSlot));
 	const failedSlot = $derived(slots.findIndex((slot) => slot.hasProblem));
+	const notice = $derived(isHeld ? m.files_save_held() : failure);
+
+	$effect(() => {
+		if (failedSlot < 0) isHeld = false;
+	});
 
 	function messageOf(field: Field): string {
 		const code = problems[field];
@@ -160,6 +166,7 @@
 		event.preventDefault();
 		if (isPending) return;
 		failure = '';
+		isHeld = failedSlot >= 0;
 		problems = {
 			title: title.trim() === '' ? 'required' : undefined,
 			dueAt: due === '' ? 'required' : undefined,
@@ -243,8 +250,8 @@
 		errorSlot={problemSlot}
 	/>
 	<div role="alert" class="empty:hidden">
-		{#if failure}
-			<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{failure}</p>
+		{#if notice}
+			<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{notice}</p>
 		{/if}
 	</div>
 	<div class="flex flex-wrap justify-end gap-2">
