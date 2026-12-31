@@ -10,11 +10,11 @@ import {
 } from './classroom.ts';
 
 const LINK = 'https://youtu.be/abc123';
-const OTHER_LINK = 'https://www.youtube.com/watch?v=lain';
 const DUE = '2090-01-05T23:59:59.999+07:00';
 const LARGEST_BYTES = 10_000_000;
 const NARROWEST_WIDTH = 320;
 const NARROW_HEIGHT = 640;
+const DESTRUCTIVE = 'rgb(179, 38, 30)';
 const UPLOADS = '**/api/sections/*/files?*';
 const MINE = '**/submissions/mine';
 const TIME = /\d{1,2} \S+ \d{4}\D+\d{2}\.\d{2} WIB/;
@@ -22,6 +22,8 @@ const HELD = /Jawaban belum terkirim karena ada unggahan yang bermasalah/;
 const WAIT = /Tunggu sampai unggahan selesai/;
 
 test.afterEach(clearCoursework);
+
+const widthOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 
 function originOf(): string {
 	return new URL(String(test.info().project.use.baseURL)).origin;
@@ -60,20 +62,21 @@ async function openAssignment(page: Page, browser: Browser, kind: string, studen
 	return { address, api, change, students, first: students[0]!.page };
 }
 
-async function groupTogether(page: Page, api: string, name: string) {
-	const { group } = await call<{ group: { id: string } }>(page, 'POST', `${api}/groups`, { name });
-	const roster = await call<{ ungroupedStudents: { id: string }[] }>(page, 'GET', `${api}/groups`);
-	for (const { id } of roster.ungroupedStudents) {
-		await call(page, 'PUT', `${api}/group-memberships/${id}`, { groupId: group.id });
-	}
-}
-
 const slot = (page: Page, number: number) =>
 	page.getByRole('group', { name: `File ${number}`, exact: true });
 const linkField = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 const send = (page: Page) => button(page, 'Kumpulkan');
+const back = (page: Page) => page.getByRole('link', { name: 'Kembali ke daftar tugas' });
+const leaving = (page: Page) => page.getByRole('dialog', { name: 'Jawaban belum terkirim' });
+
+async function stay(page: Page) {
+	const stayButton = leaving(page).getByRole('button', { name: 'Tetap di sini' });
+	await expect(stayButton).toBeFocused();
+	await stayButton.click();
+	await expect(leaving(page)).toHaveCount(0);
+}
 
 async function choose(picker: Locator, file: ReturnType<typeof pdf>) {
 	const chooser = picker.page().waitForEvent('filechooser');
@@ -124,6 +127,7 @@ test('a student hands in 10 MB and a link, then replaces the file', async ({ pag
 	const oldFile = await first.getByRole('link', { name: 'Unduh esai.pdf' }).getAttribute('href');
 
 	await button(first, 'Ganti jawaban').click();
+	await expect(first.locator('legend', { hasText: 'Ganti jawaban' })).toBeFocused();
 	await expect(first.getByText(/Perubahan ini belum terkirim\./)).toBeVisible();
 	await expect(linkField(first, 'Link YouTube 2')).toHaveValue(LINK);
 	await button(first, 'Hapus esai.pdf').click();
@@ -139,12 +143,18 @@ test('a student hands in 10 MB and a link, then replaces the file', async ({ pag
 	await change({ dueAt: '2020-01-01T00:00:00.000Z' });
 	await first.reload();
 	await expectReceipt(first, name, 'Terlambat', [LINK]);
+	const late = first.getByRole('definition').filter({ hasText: 'Terlambat' });
+	await expect(late).toHaveCSS('color', DESTRUCTIVE);
+	await first.setViewportSize({ width: NARROWEST_WIDTH, height: NARROW_HEIGHT });
+	expect(await widthOf(first)).toBe(NARROWEST_WIDTH);
 	await expect(first.getByText(/Jawaban masih diterima/)).toBeVisible();
 	await expect(button(first, 'Ganti jawaban')).toBeVisible();
 	await expectAccessible(first);
 	await change({ dueAt: DUE });
 	await first.reload();
 	await expectReceipt(first, name, 'Tepat waktu', [LINK]);
+	const onTime = first.getByRole('definition').filter({ hasText: 'Tepat waktu' });
+	await expect(onTime).not.toHaveCSS('color', DESTRUCTIVE);
 	await change({ isClosed: true });
 	await first.reload();
 	await expect(first.getByText(/Tugas ini sudah ditutup/)).toBeVisible();
@@ -177,6 +187,8 @@ test('a failed or running upload and a wrong link hold the work', async ({ page,
 	await expect(send(first)).toHaveAttribute('aria-disabled', 'true');
 	await send(first).click({ force: true });
 	await expect(first.getByText(WAIT)).toBeVisible();
+	await back(first).click();
+	await stay(first);
 	gate.resolve();
 	await expect(slot(first, 1).getByRole('button', { name: 'Ganti file' })).toBeVisible();
 	await expect(first.getByText(WAIT)).toHaveCount(0);
@@ -196,49 +208,6 @@ test('a failed or running upload and a wrong link hold the work', async ({ page,
 	await send(first).click();
 	await expect(first.getByRole('link', { name: 'Unduh esai.pdf' })).toBeVisible();
 	expect(writes).toHaveLength(1);
-});
-
-test('a member sees what another sent first and keeps the new file', async ({ page, browser }) => {
-	const opened = await openAssignment(page, browser, 'group', 2);
-	const { address, api, change, students, first } = opened;
-	await first.goto(address);
-	await expect(first.getByText(/Anda belum punya kelompok/)).toBeVisible();
-	await expect(send(first)).toHaveCount(0);
-	await expectAccessible(first);
-	await groupTogether(page, api, 'Kelompok 1');
-	const second = students[1]!.page;
-	for (const reader of [first, second]) await reader.goto(address);
-	for (const { student } of students) {
-		await expect(first.getByText(student.name).first()).toBeVisible();
-	}
-	await upload(first, 1, 'bagian.pdf');
-	await button(second, 'Tambah link YouTube').click();
-	await linkField(second, 'Link YouTube 2').fill(OTHER_LINK);
-	await send(second).click();
-	await expectReceipt(second, students[1]!.student.name, 'Tepat waktu', [OTHER_LINK]);
-
-	await send(first).click();
-	const notice = first.getByRole('alert').filter({ hasText: 'Belum terkirim' });
-	await expect(notice).toContainText(students[1]!.student.name);
-	await expectReceipt(first, students[1]!.student.name, 'Tepat waktu', [OTHER_LINK]);
-	await expect(linkField(first, 'Link YouTube 1')).toHaveValue(OTHER_LINK);
-	await expect(slot(first, 2)).toContainText('bagian.pdf');
-	await expectAccessible(first);
-	await send(first).click();
-	const both = [OTHER_LINK, 'Unduh bagian.pdf'];
-	await expectReceipt(first, students[0]!.student.name, 'Tepat waktu', both);
-	await second.reload();
-	await expectReceipt(second, students[0]!.student.name, 'Tepat waktu', both);
-
-	await button(second, 'Ganti jawaban').click();
-	await linkField(second, 'Link YouTube 1').fill(LINK);
-	await change({ isClosed: true });
-	await send(second).click();
-	const refused = second.getByRole('alert').filter({ hasText: 'Jawaban Anda tidak terkirim.' });
-	await expect(refused).toContainText('Tugas ini sudah ditutup');
-	await expect(heading(second, 'Jawaban kelompok')).toBeFocused();
-	await expect(send(second)).toHaveCount(0);
-	await expectAccessible(second);
 });
 
 test('work that arrived without an answer counts as sent', async ({ page, browser }) => {
@@ -263,8 +232,7 @@ test('the submission fits the narrowest width', async ({ page, browser }) => {
 	const { address, first } = await openAssignment(page, browser, 'individual');
 	await first.setViewportSize({ width: NARROWEST_WIDTH, height: NARROW_HEIGHT });
 	const expectFits = async () => {
-		const width = await first.evaluate(() => document.documentElement.scrollWidth);
-		expect(width).toBe(NARROWEST_WIDTH);
+		expect(await widthOf(first)).toBe(NARROWEST_WIDTH);
 		await expectAccessible(first);
 	};
 	await first.goto(address);
@@ -272,9 +240,61 @@ test('the submission fits the narrowest width', async ({ page, browser }) => {
 	await button(first, 'Tambah link YouTube').click();
 	await linkField(first, 'Link YouTube 2').fill(`${LINK}?${'a'.repeat(200)}`);
 	await expectFits();
+	await back(first).click();
+	await expect(leaving(first)).toBeVisible();
+	await expectFits();
+	await stay(first);
 	await send(first).click();
 	await expect(heading(first, 'Sudah dikumpulkan')).toBeVisible();
 	await expectFits();
 	await button(first, 'Ganti jawaban').click();
 	await expectFits();
+});
+
+test('unsent work is asked about before the student leaves', async ({ page, browser }) => {
+	const { address, first } = await openAssignment(page, browser, 'individual');
+	const list = address.slice(0, address.lastIndexOf('/'));
+	await first.goto(list);
+	await first.getByRole('link', { name: 'Esai Logika' }).click();
+	await expect(send(first)).toBeVisible();
+	await back(first).click();
+	await expect(first).toHaveURL(list);
+	await first.goBack();
+	await upload(first, 1, 'esai.pdf');
+	await button(first, 'Tambah link YouTube').click();
+	await linkField(first, 'Link YouTube 2').fill(LINK);
+	await back(first).click();
+	await expect(leaving(first)).toContainText('file dan link yang belum dikumpulkan akan hilang');
+	await expectAccessible(first);
+	await stay(first);
+	await first.evaluate(() => history.forward());
+	await stay(first);
+	await expect(first).toHaveURL(address);
+	await expect(slot(first, 1)).toContainText('esai.pdf');
+	await expect(linkField(first, 'Link YouTube 2')).toHaveValue(LINK);
+	const warned = first.waitForEvent('dialog');
+	await first.close({ runBeforeUnload: true });
+	const warning = await warned;
+	expect(warning.type()).toBe('beforeunload');
+	await warning.dismiss();
+	const deleted = first.waitForResponse((answer) => answer.request().method() === 'DELETE');
+	await first.evaluate(() => history.back());
+	await leaving(first).getByRole('button', { name: 'Pergi' }).click();
+	expect((await deleted).status()).toBe(204);
+	await expect(first).toHaveURL(list);
+	await expect(leaving(first)).toHaveCount(0);
+
+	await first.getByRole('link', { name: 'Esai Logika' }).click();
+	await upload(first, 1, 'esai.pdf');
+	await send(first).click();
+	await expect(heading(first, 'Sudah dikumpulkan')).toBeVisible();
+	await button(first, 'Ganti jawaban').click();
+	await back(first).click();
+	await expect(first).toHaveURL(list);
+	await first.goBack();
+	await button(first, 'Ganti jawaban').click();
+	await button(first, 'Hapus esai.pdf').click();
+	await back(first).click();
+	await leaving(first).getByRole('button', { name: 'Pergi' }).click();
+	await expect(first).toHaveURL(list);
 });

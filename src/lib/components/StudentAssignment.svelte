@@ -9,14 +9,15 @@
 	import type { AssignmentView } from '#lib/server/assignments.ts';
 	import type { OwnSubmission, SentItem } from '#lib/server/submissions.ts';
 
-	type Props = { sectionId: string; assignment: AssignmentView };
+	type Props = { sectionId: string; assignment: AssignmentView; onrefused: () => void };
 
-	let { sectionId, assignment }: Readonly<Props> = $props();
+	let { sectionId, assignment, onrefused }: Readonly<Props> = $props();
 
 	const id = $props.id();
 	const headingId = `${id}-heading`;
 	const receiptId = `${id}-receipt`;
 	const replaceId = `${id}-replace`;
+	const formTitleId = `${id}-form-title`;
 	const REFUSED_BY_STATE = new Set([
 		'submission_changed',
 		'submission_locked',
@@ -28,7 +29,7 @@
 	let current = $state.raw<OwnSubmission | null>(null);
 	let hasFailed = $state(false);
 	let isReplacing = $state(false);
-	let isRefused = $state(false);
+	let refusal = $state('');
 
 	const path = $derived(`/api/sections/${sectionId}/assignments/${assignment.id}/submissions/mine`);
 
@@ -48,8 +49,37 @@
 		return explanations[state]();
 	}
 
+	function moveNotice(latest: OwnSubmission, group: string, hasUnsent: boolean): string {
+		const isOpen = takesWork(latest);
+		const parts = [
+			m.submissions_moved({ group }),
+			latest.submission ? m.submissions_moved_answer({ group }) : '',
+			isOpen && hasUnsent ? m.submissions_moved_unsent({ group }) : '',
+			isOpen ? '' : explanationOf(latest)
+		];
+		return parts.filter(Boolean).join(' ');
+	}
+
+	function changeNotice(before: OwnSubmission | null, latest: OwnSubmission): string {
+		const seen = before?.submission;
+		if (!takesWork(latest)) {
+			const lead = seen ? m.submissions_replacement_not_sent() : m.submissions_not_sent();
+			return `${lead} ${explanationOf(latest)}`;
+		}
+		const { submission } = latest;
+		if (!submission || submission.revision === seen?.revision) return m.submissions_try_again();
+		return m.submissions_changed({ name: submission.submittedBy.name });
+	}
+
+	function noticeOf(before: OwnSubmission | null, latest: OwnSubmission, hasUnsent: boolean) {
+		const group = latest.group?.name;
+		if (group && group !== before?.group?.name) return moveNotice(latest, group, hasUnsent);
+		return changeNotice(before, latest);
+	}
+
 	async function load(address: string) {
 		hasFailed = false;
+		refusal = '';
 		current = null;
 		try {
 			const answer = await apiRequest<OwnSubmission>(address);
@@ -65,6 +95,18 @@
 		document.getElementById(elementId)?.focus();
 	}
 
+	async function showRefusal() {
+		await tick();
+		const heading = document.getElementById(headingId);
+		heading?.focus({ preventScroll: true });
+		heading?.scrollIntoView({ block: 'start' });
+	}
+
+	async function replace() {
+		isReplacing = true;
+		await focus(formTitleId);
+	}
+
 	function contentOf(shown: OwnSubmission | null): string[] {
 		const items = shown?.submission?.items ?? [];
 		return items.map((item) => ('file' in item ? item.file.id : item.url));
@@ -73,21 +115,23 @@
 	async function showSent(answer: OwnSubmission): Promise<null> {
 		current = answer;
 		isReplacing = false;
-		isRefused = false;
+		refusal = '';
 		await focus(receiptId);
 		return null;
 	}
 
 	async function showLatest(sent: SentItem[]) {
+		const before = current;
 		const latest = await apiRequest<OwnSubmission>(path);
 		const content = sent.map((item) => ('fileId' in item ? item.fileId : item.url));
 		const stored = contentOf(latest);
-		const known = [...contentOf(current), ...stored];
+		const known = [...contentOf(before), ...stored];
 		if (JSON.stringify(stored) === JSON.stringify(content)) return showSent(latest);
 		current = latest;
 		isReplacing = takesWork(latest) && latest.submission !== null;
-		isRefused = !takesWork(latest);
-		if (isRefused) await focus(headingId);
+		const hasUnsent = content.some((item) => !known.includes(item));
+		refusal = noticeOf(before, latest, hasUnsent);
+		await showRefusal();
 		return { latest, known };
 	}
 
@@ -96,13 +140,15 @@
 		try {
 			return await showSent(await apiRequest<OwnSubmission>(path, { method: 'PUT', body }));
 		} catch (error) {
-			if (REFUSED_BY_STATE.has(failureCode(error))) return showLatest(items);
-			throw error;
+			if (!REFUSED_BY_STATE.has(failureCode(error))) throw error;
+			onrefused();
+			return showLatest(items);
 		}
 	}
 
 	async function cancel() {
 		isReplacing = false;
+		refusal = '';
 		await focus(replaceId);
 	}
 
@@ -112,6 +158,11 @@
 </script>
 
 {#snippet content(shown: OwnSubmission)}
+	<div role="alert" class="empty:hidden">
+		{#if refusal}
+			<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{refusal}</p>
+		{/if}
+	</div>
 	{#if shown.group}
 		<div>
 			<p class="wrap-anywhere">
@@ -121,29 +172,22 @@
 			<p class="text-muted-foreground">{m.submissions_group_shared()}</p>
 		</div>
 	{/if}
-	<div role="alert" class="empty:hidden">
-		{#if isRefused}
-			<p class="rounded-md border border-destructive px-3 py-2 text-destructive">
-				{m.submissions_not_sent()}
-				{explanationOf(shown)}
-			</p>
-		{/if}
-	</div>
 	{#if shown.submission}
 		<SubmissionReceipt headingId={receiptId} {sectionId} submission={shown.submission} />
 	{/if}
-	{#if !isRefused && explanationOf(shown)}
+	{#if explanationOf(shown) && (!refusal || takesWork(shown))}
 		<p>{explanationOf(shown)}</p>
 	{/if}
 	{#if takesWork(shown) && (isReplacing || !shown.submission)}
-		<SubmissionEditor {sectionId} submission={shown.submission} onsend={send} oncancel={cancel} />
+		<SubmissionEditor
+			{sectionId}
+			submission={shown.submission}
+			titleId={formTitleId}
+			onsend={send}
+			oncancel={cancel}
+		/>
 	{:else if takesWork(shown)}
-		<Button
-			id={replaceId}
-			variant="outline"
-			class="self-start"
-			onclick={() => (isReplacing = true)}
-		>
+		<Button id={replaceId} variant="outline" class="self-start" onclick={replace}>
 			{m.submissions_replace()}
 		</Button>
 	{/if}
@@ -156,7 +200,7 @@
 	<h3
 		id={headingId}
 		tabindex="-1"
-		class="self-start rounded-md font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+		class="scroll-mt-4 self-start rounded-md font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
 	>
 		{assignment.kind === 'group' ? m.submissions_heading_group() : m.submissions_heading()}
 	</h3>

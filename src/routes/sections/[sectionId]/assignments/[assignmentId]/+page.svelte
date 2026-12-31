@@ -22,21 +22,43 @@
 	const sectionId = $derived(String(page.params.sectionId));
 	const assignmentId = $derived(String(page.params.assignmentId));
 
+	function isShown(section: string, requested: string): boolean {
+		return page.params.sectionId === section && page.params.assignmentId === requested;
+	}
+
+	function fetchAssignment(section: string, requested: string) {
+		const path = `/api/sections/${section}/assignments/${requested}`;
+		return apiRequest<{ assignment: AssignmentView }>(path);
+	}
+
+	function codeOf(error: unknown): string {
+		const code = failureCode(error);
+		if (code === 'unauthenticated') session.user = null;
+		return code;
+	}
+
 	async function load(section: string, requested: string) {
-		const isCurrent = () =>
-			page.params.sectionId === section && page.params.assignmentId === requested;
 		status = 'loading';
 		assignment = null;
 		try {
-			const path = `/api/sections/${section}/assignments/${requested}`;
-			const answer = await apiRequest<{ assignment: AssignmentView }>(path);
-			if (!isCurrent()) return;
+			const answer = await fetchAssignment(section, requested);
+			if (!isShown(section, requested)) return;
 			assignment = answer.assignment;
 			status = 'ready';
 		} catch (error) {
-			const code = failureCode(error);
-			if (code === 'unauthenticated') session.user = null;
-			if (isCurrent()) status = code === 'assignment_not_found' ? 'missing' : 'failed';
+			const code = codeOf(error);
+			if (!isShown(section, requested)) return;
+			status = code === 'assignment_not_found' ? 'missing' : 'failed';
+		}
+	}
+
+	async function reread() {
+		const [section, requested] = [sectionId, assignmentId];
+		try {
+			const answer = await fetchAssignment(section, requested);
+			if (isShown(section, requested)) assignment = answer.assignment;
+		} catch (error) {
+			codeOf(error);
 		}
 	}
 
@@ -81,7 +103,7 @@
 	{#if session.user?.role === 'lecturer'}
 		<LecturerAssignment {sectionId} assignment={shown} onchanged={showChanged} />
 	{:else}
-		<StudentAssignment {sectionId} assignment={shown} />
+		<StudentAssignment {sectionId} assignment={shown} onrefused={reread} />
 	{/if}
 {/snippet}
 

@@ -3,6 +3,7 @@
 	import { ApiRequestError } from '#lib/api-client.ts';
 	import { failureCode } from '#lib/auth-client.ts';
 	import SubmissionItemFields from '#lib/components/SubmissionItemFields.svelte';
+	import SubmissionLeaveDialog from '#lib/components/SubmissionLeaveDialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { ITEMS_PER_SUBMISSION } from '#lib/file-rules.ts';
 	import { discardUpload } from '#lib/file-upload.ts';
@@ -14,6 +15,7 @@
 	type Props = {
 		sectionId: string;
 		submission: SubmissionView | null;
+		titleId: string;
 		onsend: (items: SentItem[]) => Promise<{ latest: OwnSubmission; known: string[] } | null>;
 		oncancel: () => void;
 	};
@@ -27,7 +29,8 @@
 		url: string;
 		problem: string;
 	};
-	let { sectionId, submission, onsend, oncancel }: Readonly<Props> = $props();
+
+	let { sectionId, submission, titleId, onsend, oncancel }: Readonly<Props> = $props();
 
 	const id = $props.id();
 	const addFileId = `${id}-add-file`;
@@ -53,6 +56,13 @@
 		return isUploading ? m.submissions_wait_upload() : '';
 	});
 	const message = $derived(failure || (isHeld ? held : ''));
+	const draft = $derived(JSON.stringify(rows.flatMap(draftOf)));
+	const saved = $derived(
+		JSON.stringify(
+			(submission?.items ?? []).map((item) => ('file' in item ? item.file.id : item.url))
+		)
+	);
+	const isAtRisk = $derived(isUploading || draft !== saved);
 
 	const elementId = (row: Row | undefined) => `${id}-item-${row?.key}`;
 
@@ -66,6 +76,11 @@
 		return items.map((item) =>
 			'file' in item ? rowOf('kept', item.file) : rowOf('link', null, item.url)
 		);
+	}
+
+	function draftOf({ file, url }: Row): string[] {
+		if (file) return [file.id];
+		return url.trim() ? [youtubeLinkOf(url) ?? url] : [];
 	}
 
 	async function focus(target: string) {
@@ -121,11 +136,6 @@
 		}
 	}
 
-	function changeOf({ submission: latest, group }: OwnSubmission): string {
-		if (latest) return m.submissions_changed({ name: latest.submittedBy.name });
-		return group ? m.submissions_group_changed({ group: group.name }) : m.submissions_try_again();
-	}
-
 	async function showFields({ fields }: ApiRequestError, sent: Row[]) {
 		const refused = fields.flatMap(({ field }) => sent[Number(field.split('.')[1])] ?? []);
 		for (const row of refused) {
@@ -150,7 +160,6 @@
 			if (!refused) return;
 			if (isGone) return discardUploads();
 			keepUnsent(refused.known, refused.latest.submission);
-			failure = changeOf(refused.latest);
 		} catch (error) {
 			if (isGone) return discardUploads();
 			await explain(error, sent);
@@ -189,6 +198,7 @@
 		{sectionId}
 		{elementId}
 		{addFileId}
+		{titleId}
 		legend={submission ? m.submissions_replace() : m.submissions_choose()}
 		bind:rows
 		onadd={add}
@@ -217,3 +227,4 @@
 	</div>
 	<p role="status" class="sr-only">{isPending ? m.submissions_sending() : announcement}</p>
 </form>
+<SubmissionLeaveDialog {isAtRisk} />

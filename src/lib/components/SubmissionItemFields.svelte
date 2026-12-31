@@ -25,6 +25,7 @@
 		rows: Row[];
 		elementId: (row: Row) => string;
 		addFileId: string;
+		titleId: string;
 		onadd: (kind: Kind) => void;
 		onremove: (row: Row, name: string) => void;
 	};
@@ -35,6 +36,7 @@
 		rows = $bindable(),
 		elementId,
 		addFileId,
+		titleId,
 		onadd,
 		onremove
 	}: Readonly<Props> = $props();
@@ -102,7 +104,13 @@
 {/snippet}
 
 <fieldset class="flex min-w-0 flex-col gap-5">
-	<legend class="mb-2 text-sm leading-none font-medium">{legend}</legend>
+	<legend
+		id={titleId}
+		tabindex="-1"
+		class="mb-2 rounded-md text-sm leading-none font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+	>
+		{legend}
+	</legend>
 	<p class="text-muted-foreground">
 		{m.submissions_choose_hint({ maximum: ITEMS_PER_SUBMISSION })}
 	</p>
