@@ -23,7 +23,8 @@ const INDIVIDUAL: SubmissionSituation = {
 	dueAt: DUE_AT,
 	closedAt: null,
 	groupId: null,
-	submittedAt: null
+	submittedAt: null,
+	isGraded: false
 };
 const UNGROUPED: SubmissionSituation = { ...INDIVIDUAL, kind: 'group' };
 const GROUPED: SubmissionSituation = { ...UNGROUPED, groupId: 'kelompok' };
@@ -54,10 +55,22 @@ describe.each([
 		expect(submissionStateAt(now, { ...situation, submittedAt })).toBe(state);
 	});
 
+	it.each([
+		['open', JUST_BEFORE, null],
+		['open', DUE_AT, null],
+		['open', DUE_AT, JUST_BEFORE],
+		['graded', JUST_AFTER, null],
+		['graded', JUST_AFTER, JUST_AFTER],
+		['locked', JUST_AFTER, DUE_AT]
+	])('is %s at %o when handed in at %o and graded', (state, now, submittedAt) => {
+		expect(submissionStateAt(now, { ...situation, submittedAt, isGraded: true })).toBe(state);
+	});
+
 	it.each([JUST_BEFORE, JUST_AFTER])('is closed at %o once the assignment is closed', (now) => {
 		const closed = { ...situation, closedAt: JUST_BEFORE };
 		expect(submissionStateAt(now, closed)).toBe('closed');
 		expect(submissionStateAt(now, { ...closed, submittedAt: DUE_AT })).toBe('closed');
+		expect(submissionStateAt(now, { ...closed, isGraded: true })).toBe('closed');
 	});
 });
 
@@ -65,6 +78,7 @@ describe('the state of a student without a group', () => {
 	it('is ungrouped before and after the deadline, unless the assignment is closed', () => {
 		expect(submissionStateAt(JUST_BEFORE, UNGROUPED)).toBe('ungrouped');
 		expect(submissionStateAt(JUST_AFTER, UNGROUPED)).toBe('ungrouped');
+		expect(submissionStateAt(JUST_AFTER, { ...UNGROUPED, isGraded: true })).toBe('ungrouped');
 		const closed = { ...UNGROUPED, closedAt: JUST_BEFORE };
 		expect(submissionStateAt(JUST_AFTER, closed)).toBe('closed');
 	});

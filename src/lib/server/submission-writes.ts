@@ -6,6 +6,7 @@ import {
 	inArray,
 	isNull,
 	lte,
+	not,
 	notExists,
 	or,
 	sql,
@@ -27,6 +28,7 @@ import {
 } from '#lib/server/db/coursework-schema.ts';
 import { getDb } from '#lib/server/db/client.ts';
 import { attachFiles, isAttachableBy, purgeFiles, releaseFiles } from '#lib/server/file-store.ts';
+import { isAnswerGraded } from '#lib/server/score-conditions.ts';
 import type { SubmissionState } from '#lib/server/submission-state.ts';
 import {
 	fileIdsOf,
@@ -48,7 +50,8 @@ const REVISION_BITS = 53;
 const REFUSALS: Partial<Record<SubmissionState, [code: string, message: string]>> = {
 	closed: ['assignment_closed', 'The assignment takes no more submissions'],
 	ungrouped: ['group_required', 'The student is in no group of this assignment'],
-	locked: ['submission_locked', 'A submission handed in on time is final after the deadline']
+	locked: ['submission_locked', 'A submission handed in on time is final after the deadline'],
+	graded: ['submission_graded', 'Graded work takes no submission after the deadline']
 };
 
 function conflict(code: string, message: string): ApiError {
@@ -87,13 +90,14 @@ function isMember({ target, studentId, groupId }: Attempt): SQL | undefined {
 }
 
 function isAccepting(attempt: Attempt): SQL {
-	const { target, groupId, receivedAt } = attempt;
+	const { target, studentId, groupId, receivedAt } = attempt;
+	const isGraded = isAnswerGraded(target, groupId ? { groupId } : { studentId });
 	const onTime = ownSubmission(attempt, lte(submissions.submittedAt, assignments.dueAt));
 	const condition = and(
 		isAssignmentOf(target),
 		eq(assignments.kind, groupId ? 'group' : 'individual'),
 		isNull(assignments.closedAt),
-		or(gte(assignments.dueAt, receivedAt), notExists(onTime))
+		or(gte(assignments.dueAt, receivedAt), and(notExists(onTime), not(isGraded)))
 	);
 	return exists(getDb().select(FOUND).from(assignments).where(condition));
 }
@@ -191,7 +195,8 @@ async function refusalOf(attempt: Attempt): Promise<ApiError> {
 export async function submit(sender: Sender, input: SubmissionInput): Promise<SubmissionRecord> {
 	const { target, studentId } = sender;
 	const { kind, group } = await readSubmission(target, studentId);
-	const attempt = { ...sender, ...input, groupId: group?.id ?? null };
+	const { groupId = group?.id ?? null } = input;
+	const attempt = { ...sender, ...input, groupId };
 	const isPlaced = kind === 'individual' || group !== null;
 	const isWritten = isPlaced && (await write(attempt));
 	if (!isWritten) throw await refusalOf(attempt);
