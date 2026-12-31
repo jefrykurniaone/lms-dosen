@@ -64,6 +64,7 @@
 	"submissions_filter_result": "{label}: showing {shown} of {total} rows.",
 	"submissions_row_submitted": "Submitted",
 	"submissions_row_missing": "Not submitted",
+	"submissions_row_changed_after_grading": "Replaced after grading",
 	"submissions_row_sender": "Sent by {name}",
 	"submissions_row_members": "Members: {names}",
 	"submissions_row_no_members": "No active member."

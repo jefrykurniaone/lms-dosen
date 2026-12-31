@@ -64,6 +64,7 @@
 	"submissions_filter_result": "{label}: ditampilkan {shown} dari {total} baris.",
 	"submissions_row_submitted": "Sudah mengumpulkan",
 	"submissions_row_missing": "Belum mengumpulkan",
+	"submissions_row_changed_after_grading": "Diganti setelah dinilai",
 	"submissions_row_sender": "Dikirim oleh {name}",
 	"submissions_row_members": "Anggota: {names}",
 	"submissions_row_no_members": "Tidak ada anggota aktif."

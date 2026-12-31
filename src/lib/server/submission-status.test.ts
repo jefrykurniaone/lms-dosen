@@ -169,13 +169,15 @@ describe('the status of an individual assignment', () => {
 			items: [
 				{ url: LINK },
 				{ file: { id: fileId, name: 'contoh.pdf', format: 'pdf', sizeBytes: SAMPLE_PDF.length } }
-			]
+			],
+			isChangedAfterGrading: false
 		});
 		expect(missing).toMatchObject({
 			status: 'missing',
 			submittedAt: null,
 			submittedBy: null,
-			items: []
+			items: [],
+			isChangedAfterGrading: false
 		});
 	});
 
