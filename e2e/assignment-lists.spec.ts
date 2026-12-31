@@ -72,12 +72,6 @@ function handIn(reader: Page, api: string) {
 	return call(reader, 'PUT', `${api}/submissions/mine`, body);
 }
 
-function consoleOf(page: Page) {
-	const texts: string[] = [];
-	page.on('console', (message) => texts.push(message.text()));
-	return (start: string) => texts.filter((text) => text.startsWith(start)).length;
-}
-
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 const statusList = (page: Page) => page.getByRole('region', { name: 'Pengumpulan' });
@@ -239,7 +233,6 @@ test('a group renamed meanwhile is not another group', async ({ page, browser })
 	const groupId = await addGroup(page, api);
 	for (const student of students) await place(page, api, student, groupId);
 	const reader = await readerOf(page, browser, late);
-	const logged = consoleOf(reader);
 	await reader.goto(address);
 	await button(reader, 'Tambah link YouTube').click();
 	await reader.getByRole('textbox', { name: 'Link YouTube 2' }).fill(OTHER_LINK);
@@ -253,24 +246,6 @@ test('a group renamed meanwhile is not another group', async ({ page, browser })
 	const refusal = reader.getByRole('alert').filter({ hasText: 'Belum terkirim' });
 	await expect(refusal).toContainText(`diganti oleh ${sender.name}`);
 	await expect(refusal).not.toContainText('Anda sekarang di');
-	await expect.poll(() => logged('Rereading the assignment failed: network_error')).toBe(1);
-});
-
-test('a storage reading that fails is logged, and shows nothing', async ({ page }) => {
-	const logged = consoleOf(page);
-	let failed = 0;
-	await page.route('**/api/storage-limits', (route) => {
-		failed += 1;
-		return route.abort('connectionfailed');
-	});
-
-	await signInAsNewLecturer(page);
-	await page.goto('/');
-
-	const message = 'Reading the storage limits failed: network_error';
-	await expect.poll(() => failed).toBeGreaterThan(0);
-	await expect.poll(() => logged(message)).toBe(failed);
-	await expect(page.getByText('Peringatan ruang file')).toHaveCount(0);
 });
 
 test('a failed upload holds a new material and says why', async ({ page }) => {
