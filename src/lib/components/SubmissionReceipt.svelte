@@ -26,7 +26,7 @@
 		<dt class="text-muted-foreground">{m.submissions_fact_time()}</dt>
 		<dd><time datetime={submission.submittedAt}>{m.submissions_time({ moment })}</time></dd>
 		<dt class="text-muted-foreground">{m.submissions_fact_punctuality()}</dt>
-		<dd class="font-medium">
+		<dd class={['font-medium', submission.isLate && 'text-destructive']}>
 			{submission.isLate ? m.submissions_late() : m.submissions_on_time()}
 		</dd>
 		<dt class="text-muted-foreground">{m.submissions_fact_sender()}</dt>
