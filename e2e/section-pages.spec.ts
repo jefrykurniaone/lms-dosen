@@ -15,10 +15,12 @@ const NARROW_HEIGHT = 640;
 const MAXIMUM_TABS = 40;
 const HAS_FORM = 'data-has-form';
 const EMPTY = 'Belum ada materi.';
+const SCHEME = 'Pengaturan penilaian';
 
 const LECTURER_PAGES = [
 	{ link: 'Materi', path: '', heading: 'Materi', title: 'Materi' },
 	{ link: 'Tugas', path: '/assignments', heading: 'Tugas', title: 'Tugas' },
+	{ link: 'Nilai', path: '/scores', heading: 'Nilai', title: 'Nilai' },
 	{ link: 'Mahasiswa', path: '/students', heading: 'Mahasiswa', title: 'Mahasiswa' },
 	{ link: 'Pengaturan', path: '/settings', heading: 'Ubah nama kelas', title: 'Pengaturan' }
 ];
@@ -65,6 +67,24 @@ async function walkLecturerMenu(page: Page, section: SampleSection) {
 		await expectFits(page);
 		await expectAccessible(page);
 	}
+}
+
+async function walkToScheme(page: Page, section: SampleSection) {
+	await openByKeyboard(page, menuOf(page).getByRole('link', { name: 'Nilai' }));
+	await openByKeyboard(page, page.getByRole('link', { name: 'Pengaturan penilaian' }));
+	await expect(page).toHaveURL(new RegExp(`/sections/${section.id}/scores/scheme$`));
+	await expect(page.getByRole('heading', { level: 2, name: SCHEME })).toBeVisible();
+	await expect(page).toHaveTitle(`${SCHEME} ${section.label} | LMS`);
+	await expect(menuOf(page).locator('[aria-current="true"]')).toHaveText('Nilai');
+	await expectAccessible(page);
+}
+
+async function openScoresAsStudent(page: Page, section: SampleSection) {
+	await menuOf(page).getByRole('link', { name: 'Nilai' }).click();
+	await expect(page.getByText('Penilaian belum diatur dosen.')).toBeVisible();
+	await expect(page).toHaveTitle(`Nilai ${section.label} | LMS`);
+	await expect(menuOf(page).locator('[aria-current="page"]')).toHaveText('Nilai');
+	await expectAccessible(page);
 }
 
 async function watchForForms(page: Page) {
@@ -115,6 +135,7 @@ test('a lecturer uses the class menu with the keyboard', async ({ page }) => {
 	await page.goto(`/sections/${section.id}`);
 	await expectMaterials(page, section);
 	await walkLecturerMenu(page, section);
+	await walkToScheme(page, section);
 });
 
 test('the class menu fits the narrowest width for a lecturer', async ({ page }) => {
@@ -138,13 +159,18 @@ test('a student gets the materials, the class details and no settings', async ({
 	await page.goto('/');
 	await page.getByRole('link', { name: section.course }).click();
 	await expectMaterials(page, section);
-	await expect(menuOf(page).getByRole('link')).toHaveText(['Materi', 'Tugas']);
+	await expect(menuOf(page).getByRole('link')).toHaveText(['Materi', 'Tugas', 'Nilai']);
 	await expect(page.getByRole('heading', { name: 'Rincian Kelas' })).toBeVisible();
 	await expectAccessible(page);
+	await openScoresAsStudent(page, section);
 
 	await page.goto(`/sections/${section.id}/settings`);
 	await expectMaterials(page, section);
 	await expect(page.locator('html')).not.toHaveAttribute(HAS_FORM);
+
+	await page.goto(`/sections/${section.id}/scores/scheme`);
+	await expectMaterials(page, section);
+	await expect(page.getByRole('heading', { name: SCHEME })).toHaveCount(0);
 });
 
 test('a student uses the class menu at the narrowest width', async ({ page }) => {

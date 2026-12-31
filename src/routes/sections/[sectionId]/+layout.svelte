@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { setContext, type Snippet } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { goto, onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { apiRequest } from '#lib/api-client.ts';
@@ -13,7 +13,12 @@
 	import type { SectionView } from '#lib/server/access.ts';
 
 	type Status = 'loading' | 'ready' | 'missing' | 'failed';
-	type OpenedSection = { section: SectionView | null; readonly label: string };
+	type SidePanel = { label: string; content: Snippet };
+	type OpenedSection = {
+		section: SectionView | null;
+		readonly label: string;
+		panel: SidePanel | null;
+	};
 
 	let { children }: Readonly<{ children: Snippet }> = $props();
 
@@ -28,6 +33,10 @@
 		route: '/sections/[sectionId]/assignments',
 		label: () => m.assignments_heading()
 	} as const;
+	const SCORES_ENTRY = {
+		route: '/sections/[sectionId]/scores',
+		label: () => m.scores_heading()
+	} as const;
 	const STUDENTS_ENTRY = {
 		route: '/sections/[sectionId]/students',
 		label: () => m.students_heading()
@@ -36,14 +45,22 @@
 		route: '/sections/[sectionId]/settings',
 		label: () => m.section_nav_settings()
 	} as const;
-	const LECTURER_MENU = [MATERIALS_ENTRY, ASSIGNMENTS_ENTRY, STUDENTS_ENTRY, SETTINGS_ENTRY];
-	const STUDENT_MENU = [MATERIALS_ENTRY, ASSIGNMENTS_ENTRY];
+	const LECTURER_MENU = [
+		MATERIALS_ENTRY,
+		ASSIGNMENTS_ENTRY,
+		SCORES_ENTRY,
+		STUDENTS_ENTRY,
+		SETTINGS_ENTRY
+	];
+	const STUDENT_MENU = [MATERIALS_ENTRY, ASSIGNMENTS_ENTRY, SCORES_ENTRY];
+	const ROUTES_WITH_SUBPAGES: string[] = [ASSIGNMENTS_ENTRY.route, SCORES_ENTRY.route];
 
 	const session = getSessionState();
 	const sectionId = $derived(String(page.params.sectionId));
 	const userId = $derived(session.user?.id);
 	let shown = $state<SectionView | null>(null);
 	let status = $state<Status>('loading');
+	let replacedPanel = $state.raw<SidePanel | null>(null);
 	let latestLoad = 0;
 
 	const opened: OpenedSection = {
@@ -55,6 +72,12 @@
 		},
 		get label() {
 			return shown ? labelOf(shown) : '';
+		},
+		get panel() {
+			return replacedPanel;
+		},
+		set panel(next) {
+			replacedPanel = next;
 		}
 	};
 
@@ -67,6 +90,11 @@
 	});
 
 	setContext('opened-section', opened);
+	onNavigate(({ from, to }) => {
+		const isSamePage =
+			from?.route.id === to?.route.id && from?.params?.sectionId === to?.params?.sectionId;
+		if (!isSamePage) replacedPanel = null;
+	});
 
 	function labelOf({ course, program, name }: SectionView): string {
 		return m.section_label({ course: course.name, program: program.name, name });
@@ -80,7 +108,8 @@
 
 	function currentOf(route: string): 'page' | 'true' | undefined {
 		if (page.route.id === route) return 'page';
-		const isSubpage = route === ASSIGNMENTS_ENTRY.route && page.route.id?.startsWith(`${route}/`);
+		const isSubpage =
+			ROUTES_WITH_SUBPAGES.includes(route) && page.route.id?.startsWith(`${route}/`);
 		return isSubpage ? 'true' : undefined;
 	}
 
@@ -177,7 +206,11 @@
 {/if}
 
 {#if session.user?.role === 'lecturer'}
-	<LecturerShell {heading} details={opened.section ? facts : undefined}>
+	<LecturerShell
+		{heading}
+		details={opened.section ? (opened.panel?.content ?? facts) : undefined}
+		detailsLabel={opened.panel?.label}
+	>
 		{#if opened.section}
 			{@render pages(opened.section.id)}
 		{/if}
