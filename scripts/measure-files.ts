@@ -107,7 +107,7 @@ function sampleFile(fileBytes: number): Uint8Array<ArrayBuffer> {
 }
 
 async function unexpected(what: string, response: Response): Promise<Error> {
-	const excerpt = (await response.text()).slice(0, EXCERPT_LENGTH);
+	const excerpt = (await response.text()).slice(0, EXCERPT_LENGTH).replace(/[\n\r]/g, ' ');
 	return new Error(`${what} answered HTTP ${response.status}: ${excerpt}`);
 }
 
