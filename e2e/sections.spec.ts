@@ -264,6 +264,7 @@ test('a closed section looks like one that does not exist', async ({ page, baseU
 		await page.goto(`/sections/${id}`);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kelas tidak ditemukan');
 		await expect(page).toHaveTitle('Kelas tidak ditemukan | LMS');
+		await expect(page.getByText('atau akun Anda tidak bisa membukanya.')).toBeVisible();
 		seen.push(await page.getByRole('main').innerText());
 	}
 	expect(seen[0]).toBe(seen[1]);
