@@ -69,6 +69,11 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - A local server takes it from `.dev.vars` (copy `.dev.vars.example`, never commit it). `npm run dev` reads that file once, at start, through Node's env file: restart after a change. A value already set in the shell wins.
 - A secret starting with `insecure-test-only-` is public and works only in the test builds, which set their own.
 
+## Lecturer titles
+
+- `PUT /api/lecturer-profiles/mine` `{ "titlePrefix", "titleSuffix" }`, each text or `null`, answers 200 `{ "user": SessionUser }`, for the lecturer only. Both titles are `null` in a student's `SessionUser`.
+- Show a lecturer's name with `displayName` from `#lib/display-name.ts`, never `name` alone. `section.lecturer` holds what it needs.
+
 ## Database
 
 - `getDb()` in `src/lib/server/db/client.ts` returns Drizzle on the `DB` binding. Bindings are declared in `cloudflare.config.ts` and typed by `npm run sync`; read them from `cloudflare:workers`.
@@ -122,7 +127,7 @@ PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   
 
 - Times are stored in UTC, and typed and shown in WIB whatever the device's time zone, through `#lib/wib-time.ts`. A deadline is typed to the minute and lasts to the end of it.
 - Every user-facing string, `aria-label` included, is a message in both languages, in `messages/{id,en}.json` or a feature file below, used as `m.key()` from `#lib/paraglide/messages.js`. Indonesian is the default.
-- Texts of a feature go in `messages/{id,en}/<feature>.json`: `materials`, `files`, `storage`, `assignments`, `groups` or `submissions`. Every key starts with its feature name, such as `materials_empty`, because the same key in two files overwrites one of them without a warning. A new file also goes into `pathPattern` in `project.inlang/settings.json`.
+- Texts of a feature go in `messages/{id,en}/<feature>.json`: `materials`, `files`, `storage`, `assignments`, `groups`, `submissions` or `profile`. Every key starts with its feature name, such as `materials_empty`, because the same key in two files overwrites one of them without a warning. A new file also goes into `pathPattern` in `project.inlang/settings.json`.
 - Light mode is the default and ignores the system preference. Dark mode is the `dark` class on `<html>`, managed by `#lib/theme.svelte.ts`.
 - `+layout.svelte` owns the header, the `<main>` element and the toaster. A page adds one `h1`, a `<title>` and its own width. Show a toast with `toast` from `svelte-sonner`.
 - Under `/sections/[sectionId]`, the section layout owns the `h1` and writes `<title>` only while the Kelas is loading, not found or failed. Each page there writes its own `<title>`, with the Kelas name from `label` of the `opened-section` context, and adds its menu entry to `LECTURER_MENU` or `STUDENT_MENU` in that layout.
