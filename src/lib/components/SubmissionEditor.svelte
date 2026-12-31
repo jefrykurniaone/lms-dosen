@@ -2,15 +2,11 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { ApiRequestError } from '#lib/api-client.ts';
 	import { failureCode } from '#lib/auth-client.ts';
-	import FileUpload from '#lib/components/FileUpload.svelte';
+	import SubmissionItemFields from '#lib/components/SubmissionItemFields.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
-	import { Input } from '#lib/components/ui/input/index.ts';
-	import { Label } from '#lib/components/ui/label/index.ts';
-	import { ITEMS_PER_SUBMISSION, MAXIMUM_FILE_BYTES } from '#lib/file-rules.ts';
-	import { formatFileSize } from '#lib/file-size.ts';
+	import { ITEMS_PER_SUBMISSION } from '#lib/file-rules.ts';
 	import { discardUpload } from '#lib/file-upload.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { FileView } from '#lib/server/file-store.ts';
 	import type { OwnSubmission, SentItem, SubmissionView } from '#lib/server/submissions.ts';
 	import { youtubeLinkOf } from '#lib/youtube-link.ts';
@@ -31,10 +27,10 @@
 		url: string;
 		problem: string;
 	};
-
 	let { sectionId, submission, onsend, oncancel }: Readonly<Props> = $props();
 
 	const id = $props.id();
+	const addFileId = `${id}-add-file`;
 	const MESSAGES: Record<string, () => string> = {
 		network_error: () => m.failure_network(),
 		section_not_found: () => m.section_missing_description(),
@@ -88,7 +84,7 @@
 		rows = rows.filter(({ key }) => key !== row.key);
 		failure = '';
 		announcement = m.submissions_removed({ name });
-		await focus(`${id}-add-file`);
+		await focus(addFileId);
 	}
 
 	function sendable(): Row[] {
@@ -188,93 +184,16 @@
 	});
 </script>
 
-{#snippet removeButton(row: Row, name: string, buttonId?: string)}
-	<Button
-		id={buttonId}
-		variant="ghost"
-		class="self-start"
-		aria-label={m.action_delete_item({ name })}
-		onclick={() => remove(row, name)}
-	>
-		{m.action_delete()}
-	</Button>
-{/snippet}
-
-{#snippet keptFile(row: Row, file: FileView)}
-	<div class="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
-		<p class="min-w-0 flex-1 basis-40 wrap-anywhere">
-			<span class="font-medium">{file.name}</span>
-			<span class="text-muted-foreground">{formatFileSize(file.sizeBytes, getLocale())}</span>
-		</p>
-		{@render removeButton(row, file.name, elementId(row))}
-	</div>
-{/snippet}
-
-{#snippet upload(row: Row, number: number)}
-	{const label = $derived(m.submissions_file_label({ number }))}
-	<div class="flex min-w-0 flex-col gap-2">
-		<FileUpload
-			id={elementId(row)}
-			{sectionId}
-			{label}
-			maximumBytes={MAXIMUM_FILE_BYTES.student}
-			bind:file={row.file}
-			bind:isUploading={row.isUploading}
-			bind:hasProblem={row.hasProblem}
-		/>
-		{#if rows.length > 1 && !row.file && !row.isUploading && !row.hasProblem}
-			{@render removeButton(row, label)}
-		{/if}
-	</div>
-{/snippet}
-
-{#snippet link(row: Row, number: number)}
-	{const label = $derived(m.submissions_link_label({ number }))}
-	{const inputId = $derived(elementId(row))}
-	<div class="flex min-w-0 flex-col gap-2">
-		<Label for={inputId}>{label}</Label>
-		<Input
-			id={inputId}
-			type="url"
-			bind:value={row.url}
-			autocomplete="off"
-			aria-invalid={row.problem ? true : undefined}
-			aria-describedby={row.problem ? `${inputId}-hint ${inputId}-problem` : `${inputId}-hint`}
-		/>
-		<p id="{inputId}-hint" class="text-muted-foreground">{m.submissions_link_hint()}</p>
-		{#if row.problem}
-			<p id="{inputId}-problem" class="text-destructive">{row.problem}</p>
-		{/if}
-		{@render removeButton(row, label)}
-	</div>
-{/snippet}
-
 <form novalidate onsubmit={submit} class="flex min-w-0 flex-col gap-5">
-	<fieldset class="flex min-w-0 flex-col gap-5">
-		<legend class="mb-2 text-sm leading-none font-medium">
-			{submission ? m.submissions_replace() : m.submissions_choose()}
-		</legend>
-		<p class="text-muted-foreground">
-			{m.submissions_choose_hint({ maximum: ITEMS_PER_SUBMISSION })}
-		</p>
-		{#each rows as row, index (row.key)}
-			{#if row.kind === 'link'}
-				{@render link(row, index + 1)}
-			{:else if row.kind === 'kept' && row.file}
-				{@render keptFile(row, row.file)}
-			{:else}
-				{@render upload(row, index + 1)}
-			{/if}
-		{/each}
-		{#if rows.length < ITEMS_PER_SUBMISSION}
-			<div class="flex flex-wrap gap-2">
-				<Button id="{id}-add-file" variant="outline" onclick={() => add('upload')}>
-					{m.submissions_add_file()}
-				</Button>
-				<Button variant="outline" onclick={() => add('link')}>{m.submissions_add_link()}</Button>
-			</div>
-		{/if}
-	</fieldset>
+	<SubmissionItemFields
+		{sectionId}
+		{elementId}
+		{addFileId}
+		legend={submission ? m.submissions_replace() : m.submissions_choose()}
+		bind:rows
+		onadd={add}
+		onremove={remove}
+	/>
 	<div role="alert" class="empty:hidden">
 		{#if message}
 			<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{message}</p>
