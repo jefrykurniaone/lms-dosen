@@ -20,10 +20,10 @@ export const GET: RequestHandler = async ({ request, params }) => {
 };
 
 export const PUT: RequestHandler = async ({ request, url, params }) => {
-	const receivedAt = new Date();
 	assertSameOrigin(request, url);
 	const { target, studentId } = await openAsStudent(request, params);
 	const input = readSubmissionInput(await readJson(request));
+	const receivedAt = new Date();
 	const record = await submit({ target, studentId, receivedAt }, input);
 	return Response.json(ownSubmissionOf(record, receivedAt));
 };
