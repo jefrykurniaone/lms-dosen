@@ -191,7 +191,13 @@ describe('a group assignment', () => {
 		const removed = await createAccount('90000000003', 'student');
 		const outsider = await createAccount('90000000004', 'student');
 		for (const { id } of [removed, outsider]) await enroll(sectionId, id);
-		await group('Kelompok 1', student, classmate, removed);
+		for (const [name, { id }] of [
+			['Zaki', student],
+			['Budi', classmate]
+		] as const) {
+			await env.DB.prepare('update users set name = ? where id = ?').bind(name, id).run();
+		}
+		await group('Kelompok 1', classmate, student, removed);
 		await group('Kelompok 2', outsider);
 		await env.DB.prepare(`update enrollments set status = 'removed' where student_id = ?`)
 			.bind(removed.id)
@@ -199,13 +205,15 @@ describe('a group assignment', () => {
 		await hand(LINK, classmate);
 		const shown = await view(student);
 		expect(shown).toEqual(await view(classmate));
-		expect(shown).toMatchObject({
-			group: {
-				name: 'Kelompok 1',
-				members: [{ name: 'Nama 90000000001' }, { name: 'Nama 90000000002' }]
-			},
-			submission: { submittedBy: { name: 'Nama 90000000002' }, items: [{ url: LINK }] }
+		expect(shown.group).toEqual({
+			name: 'Kelompok 1',
+			members: [{ name: 'Zaki' }, { name: 'Budi' }]
 		});
+		expect(shown.submission).toMatchObject({
+			submittedBy: { name: 'Budi' },
+			items: [{ url: LINK }]
+		});
+		expect(JSON.stringify(shown)).not.toMatch(/9000000000/);
 		expect((await view(outsider)).submission).toBeNull();
 	});
 });

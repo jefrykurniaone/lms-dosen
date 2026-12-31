@@ -111,6 +111,18 @@ export function unavailableItems(
 	});
 }
 
+function membersOf(json: string): { name: string }[] {
+	const members = JSON.parse(json) as { username: string; name: string }[];
+	members.sort((one, other) => (one.username < other.username ? -1 : 1));
+	return members.map(({ name }) => ({ name }));
+}
+
+function itemsOf(json: string): SubmissionItem[] {
+	const placed = JSON.parse(json) as { position: number; item: SubmissionItem }[];
+	placed.sort((one, other) => one.position - other.position);
+	return placed.map(({ item }) => item);
+}
+
 function membersOfGroup(): SQL<{ name: string }[]> {
 	const isActive = and(
 		eq(enrollments.studentId, users.id),
@@ -121,8 +133,8 @@ function membersOfGroup(): SQL<{ name: string }[]> {
 		eq(assignmentGroupMembers.groupId, assignmentGroups.id),
 		eq(assignmentGroupMembers.studentId, users.id)
 	);
-	return sql<string>`(select json_group_array(json_object('name', ${users.name}) order by ${users.username}) from ${assignmentGroupMembers} inner join ${users} on ${isMember} inner join ${enrollments} on ${isActive})`.mapWith(
-		(members: string) => JSON.parse(members) as { name: string }[]
+	return sql<string>`(select json_group_array(json_object('username', ${users.username}, 'name', ${users.name})) from ${assignmentGroupMembers} inner join ${users} on ${isMember} inner join ${enrollments} on ${isActive})`.mapWith(
+		membersOf
 	);
 }
 
@@ -130,8 +142,8 @@ function itemsOfSubmission(): SQL<SubmissionItem[]> {
 	const { id, name, format, sizeBytes } = FILE_VIEW;
 	const file = sql`json_object('id', ${id}, 'name', ${name}, 'format', ${format}, 'sizeBytes', ${sizeBytes})`;
 	const item = sql`case when ${submissionItems.url} is null then json_object('file', ${file}) else json_object('url', ${submissionItems.url}) end`;
-	return sql<string>`(select json_group_array(json(${item}) order by ${submissionItems.position}) from ${submissionItems} left join ${files} on ${files.id} = ${submissionItems.fileId} where ${submissionItems.submissionId} = ${submissions.id})`.mapWith(
-		(items: string) => JSON.parse(items) as SubmissionItem[]
+	return sql<string>`(select json_group_array(json_object('position', ${submissionItems.position}, 'item', json(${item}))) from ${submissionItems} left join ${files} on ${files.id} = ${submissionItems.fileId} where ${submissionItems.submissionId} = ${submissions.id})`.mapWith(
+		itemsOf
 	);
 }
 
