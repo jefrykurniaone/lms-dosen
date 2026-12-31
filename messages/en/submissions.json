@@ -47,5 +47,22 @@
 	"submissions_leave_title": "Work not submitted",
 	"submissions_leave_body": "If you leave now, the files and links you have not submitted will be lost.",
 	"submissions_leave_stay": "Stay here",
-	"submissions_leave_go": "Leave"
+	"submissions_leave_go": "Leave",
+	"submissions_list_heading": "Submissions",
+	"submissions_list_reload": "Reload the list",
+	"submissions_list_reloaded": "The list is up to date.",
+	"submissions_list_failed": "The list of submissions could not be loaded.",
+	"submissions_list_no_students": "This class has no active student yet.",
+	"submissions_list_no_groups": "This assignment has no groups yet.",
+	"submissions_filter_label": "Filter by status",
+	"submissions_filter_all": "All",
+	"submissions_filter_submitted": "Submitted",
+	"submissions_filter_missing": "Missing",
+	"submissions_filter_option": "{label} ({count})",
+	"submissions_filter_result": "{label}: showing {shown} of {total} rows.",
+	"submissions_row_submitted": "Submitted",
+	"submissions_row_missing": "Not submitted",
+	"submissions_row_sender": "Sent by {name}",
+	"submissions_row_members": "Members: {names}",
+	"submissions_row_no_members": "No active member."
 }

@@ -48,5 +48,13 @@
 	"assignments_closing": "Closing…",
 	"assignments_closed_done": "Assignment {title} closed.",
 	"assignments_reopen": "Reopen",
-	"assignments_reopened": "Assignment {title} is open again."
+	"assignments_reopened": "Assignment {title} is open again.",
+	"assignments_delete": "Delete assignment",
+	"assignments_delete_question": "Delete {title}?",
+	"assignments_delete_warning": "The assignment, its attachments, groups, submissions and their files are deleted. A deleted file cannot be brought back.",
+	"assignments_delete_counting": "Counting the submissions…",
+	"assignments_delete_submissions": "Submissions deleted with it: {count}.",
+	"assignments_delete_changed": "The number of submissions has changed, so nothing was deleted. Check the new number, then press Delete again.",
+	"assignments_deleted": "Assignment {title} deleted.",
+	"assignments_already_gone": "Assignment {title} no longer exists."
 }

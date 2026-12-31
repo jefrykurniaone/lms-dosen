@@ -48,5 +48,13 @@
 	"assignments_closing": "Menutup…",
 	"assignments_closed_done": "Tugas {title} ditutup.",
 	"assignments_reopen": "Buka lagi",
-	"assignments_reopened": "Tugas {title} dibuka lagi."
+	"assignments_reopened": "Tugas {title} dibuka lagi.",
+	"assignments_delete": "Hapus tugas",
+	"assignments_delete_question": "Hapus {title}?",
+	"assignments_delete_warning": "Tugas, lampiran, kelompok, jawaban, dan filenya ikut terhapus. File yang terhapus tidak bisa dikembalikan.",
+	"assignments_delete_counting": "Menghitung jawaban…",
+	"assignments_delete_submissions": "Jumlah jawaban yang ikut terhapus: {count}.",
+	"assignments_delete_changed": "Jumlah jawaban sudah berubah, jadi belum ada yang dihapus. Periksa jumlah yang baru, lalu tekan Hapus lagi.",
+	"assignments_deleted": "Tugas {title} dihapus.",
+	"assignments_already_gone": "Tugas {title} sudah tidak ada."
 }

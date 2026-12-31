@@ -47,5 +47,22 @@
 	"submissions_leave_title": "Jawaban belum terkirim",
 	"submissions_leave_body": "Kalau Anda pergi sekarang, file dan link yang belum dikumpulkan akan hilang.",
 	"submissions_leave_stay": "Tetap di sini",
-	"submissions_leave_go": "Pergi"
+	"submissions_leave_go": "Pergi",
+	"submissions_list_heading": "Pengumpulan",
+	"submissions_list_reload": "Muat ulang daftar",
+	"submissions_list_reloaded": "Daftar sudah diperbarui.",
+	"submissions_list_failed": "Daftar pengumpulan gagal dimuat.",
+	"submissions_list_no_students": "Belum ada mahasiswa aktif di Kelas ini.",
+	"submissions_list_no_groups": "Belum ada kelompok untuk tugas ini.",
+	"submissions_filter_label": "Saring menurut status",
+	"submissions_filter_all": "Semua",
+	"submissions_filter_submitted": "Sudah",
+	"submissions_filter_missing": "Belum",
+	"submissions_filter_option": "{label} ({count})",
+	"submissions_filter_result": "{label}: ditampilkan {shown} dari {total} baris.",
+	"submissions_row_submitted": "Sudah mengumpulkan",
+	"submissions_row_missing": "Belum mengumpulkan",
+	"submissions_row_sender": "Dikirim oleh {name}",
+	"submissions_row_members": "Anggota: {names}",
+	"submissions_row_no_members": "Tidak ada anggota aktif."
 }
