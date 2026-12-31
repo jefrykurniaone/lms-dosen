@@ -99,6 +99,11 @@ PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   
 - On a screen, `FileUpload.svelte` uploads one file and `FileLink.svelte` shows one. A stored file that is not saved is deleted with `discardUpload` from `#lib/file-upload.ts`.
 - A form with a `FileUpload` binds `hasProblem`, true while the last choice was refused or failed to upload. While it is true, saving sends nothing and moves focus to that upload.
 - The groups of an assignment live under `/api/sections/{sectionId}/assignments/{assignmentId}`: `groups`, `group-memberships/{studentId}` and `group-copies`, for the lecturer only. A change there carries its conditions in the `where` of the write: the assignment is a group assignment of the Kelas, the student is actively enrolled, and a deleted group has no submission.
+- A student reads and writes a Jawaban at `GET` and `PUT /api/sections/{sectionId}/assignments/{assignmentId}/submissions/mine`. The answer carries `state`, computed by `submissionStateAt` in `#lib/server/submission-state.ts`, so a screen never repeats the deadline rule.
+- `submissions` and `submission_items` are written only through `submit` in `#lib/server/submission-writes.ts`. The first statement of its `batch` checks everything in its own `where`: enrollment, assignment open, deadline, current group, `revision` and files. The later ones run only for the row with the `revision` that this request drew.
+- `revision` is a random number, not a counter: compare it for equality only. A counter would let the loser of two simultaneous submissions pass for the winner.
+- Late is never stored. Compute it with `isLate(submittedAt, dueAt)` from `submission-state.ts`: exactly at the deadline is on time.
+- A YouTube link is checked with `youtubeLinkOf` from `#lib/youtube-link.ts`, on the screen and on the server.
 - A browser test that leaves materials or assignments calls `clearCoursework()` from `e2e/classroom.ts` in `afterEach`, because a Kelas with either cannot be deleted.
 
 ## Tests
