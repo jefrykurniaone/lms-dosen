@@ -21,7 +21,7 @@ describe('youtubeLinkOf', () => {
 		'//youtube.com/watch?v=abc',
 		'http://youtube.com/watch?v=abc',
 		'ftp://youtube.com/watch?v=abc',
-		'javascript:alert(1)//https://youtube.com/',
+		'javascript:alert("https://youtube.com/")',
 		'https://vimeo.com/123',
 		'https://youtube.com.contoh.id/watch?v=abc',
 		'https://contoh.id/https://youtube.com/',
