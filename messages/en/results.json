@@ -1,4 +1,15 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"results_no_scheme": "The lecturer has not set up grading yet."
+	"results_no_scheme": "The lecturer has not set up grading yet.",
+	"results_failed": "The scores could not be loaded.",
+	"results_component": "Component",
+	"results_weight": "Weight",
+	"results_score": "Score",
+	"results_percent": "{value}%",
+	"results_unpublished": "Not published yet",
+	"results_unscored": "Not graded yet",
+	"results_incomplete": "Incomplete",
+	"results_final_score": "Final score",
+	"results_letter_grade": "Letter grade {letter}",
+	"results_collected": "Collected {points} of {weight} points"
 }
