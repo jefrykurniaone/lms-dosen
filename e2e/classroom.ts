@@ -12,6 +12,8 @@ export type SampleSection = {
 	label: string;
 };
 
+export type SampleComponent = { id: string; name: string; weight: number };
+
 export type SampleStudent = { studentNumber: string; name: string };
 
 const TARGET: LinkTarget = { kind: 'local', persistTo: '.cloudflare/state-e2e' };
@@ -22,7 +24,32 @@ const SAMPLE_SECTION_NAME = '1A';
 const SUFFIX_LENGTH = 8;
 const STUDENT_NUMBER_DIGITS = 11;
 const CONFLICT = 409;
+const SAMPLE_SCHEME = {
+	revision: null,
+	components: [
+		{ id: null, name: 'Tugas', weight: 2500 },
+		{ id: null, name: 'Kuis', weight: 1500 },
+		{ id: null, name: 'Keaktifan', weight: 1000 },
+		{ id: null, name: 'UTS', weight: 2000 },
+		{ id: null, name: 'UAS', weight: 3000 }
+	],
+	rubricMinimums: [0, 2000, 4100, 6100, 8100],
+	letterGrades: [
+		{ name: 'A', minimum: 8000 },
+		{ name: 'B', minimum: 7000 },
+		{ name: 'C', minimum: 6000 },
+		{ name: 'D', minimum: 5000 },
+		{ name: 'E', minimum: 0 }
+	]
+};
 const COURSEWORK_TABLES = [
+	'score_changes',
+	'scores',
+	'group_scores',
+	'assessment_links',
+	'assessments',
+	'grading_components',
+	'grading_schemes',
 	'submission_items',
 	'submissions',
 	'assignment_group_members',
@@ -101,6 +128,15 @@ export async function createSampleSection(page: Page): Promise<SampleSection> {
 	const termId = await sampleTermId(page);
 	const id = await create(page, 'sections', { programId, courseId, termId, name });
 	return { id, course, program, name, label: `${course}, ${program} ${name}` };
+}
+
+export async function saveSampleScheme(page: Page, sectionId: string): Promise<SampleComponent[]> {
+	const path = `/api/sections/${sectionId}/grading-scheme`;
+	const headers = { origin: originOf() };
+	const response = await page.request.put(path, { data: SAMPLE_SCHEME, headers });
+	expect(response.ok(), `PUT ${path}`).toBe(true);
+	const { scheme } = (await response.json()) as { scheme: { components: SampleComponent[] } };
+	return scheme.components.map(({ id, name, weight }) => ({ id, name, weight }));
 }
 
 export async function addSampleStudent(page: Page, sectionId: string): Promise<SampleStudent> {
