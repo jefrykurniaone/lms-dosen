@@ -14,11 +14,14 @@
 
 <script lang="ts">
 	import PencilIcon from '@lucide/svelte/icons/pencil';
+	import TrashIcon from '@lucide/svelte/icons/trash';
 	import { toast } from 'svelte-sonner';
 	import { resolve } from '$app/paths';
 	import { apiRequest, ApiRequestError } from '#lib/api-client.ts';
 	import { failureCode } from '#lib/auth-client.ts';
+	import AssignmentDeleteDialog from '#lib/components/AssignmentDeleteDialog.svelte';
 	import GroupEditor from '#lib/components/GroupEditor.svelte';
+	import SubmissionStatusList from '#lib/components/SubmissionStatusList.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
@@ -58,6 +61,7 @@
 	let isPending = $state(false);
 	let typed = $state('');
 	let failure = $state('');
+	let removal = $state.raw<object | null>(null);
 
 	const isClosed = $derived(assignment.closedAt !== null);
 
@@ -157,7 +161,13 @@
 	>
 		{isClosed ? m.assignments_reopen() : m.assignments_close()}
 	</Button>
+	<Button id="{id}-delete" variant="destructive" onclick={() => (removal = {})}>
+		<TrashIcon aria-hidden="true" />
+		{m.assignments_delete()}
+	</Button>
 </div>
+
+<SubmissionStatusList {sectionId} assignmentId={assignment.id} kind={assignment.kind} />
 
 {#if assignment.kind === 'group'}
 	<GroupEditor {sectionId} assignmentId={assignment.id} {ask} {failureOf} />
@@ -197,3 +207,9 @@
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>
+
+{#key removal}
+	{#if removal}
+		<AssignmentDeleteDialog {sectionId} {assignment} returnId="{id}-delete" />
+	{/if}
+{/key}
