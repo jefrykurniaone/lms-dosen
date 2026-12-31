@@ -2,8 +2,8 @@
 
 - Spec: `.scratch/lms-materi-tugas/spec-01-materi-tugas.md`
 - Map: `.scratch/lms-materi-tugas/map.md`
-- Tickets: `.scratch/lms-materi-tugas/issues/01` to `14`
-- Copied 2026-12-30 onto `feat/lms-materi-tugas`. The tracker is local and ignored by Git, so these paths exist only on the owner's machine.
+- Tickets: `.scratch/lms-materi-tugas/issues/01` to `23`
+- Copied 2026-12-30, and again 2026-12-31 with the outcome notes, onto `feat/lms-materi-tugas`. The tracker is local and ignored by Git, so these paths exist only on the owner's machine.
 
 ---
 
@@ -69,6 +69,7 @@ Non-goals:
 20. As a dosen, I want membuka kembali tugas yang ditutup, so that salah tutup bisa diperbaiki.
 21. As a pengguna, I want langsung melihat materi saat membuka Kelas, so that tidak perlu mencari.
 22. As a dosen, I want mengisi gelar saya sendiri, so that nama saya tampil lengkap.
+23. As a mahasiswa, I want melihat nama dosen beserta gelarnya di halaman Kelas, so that tahu siapa pengajarnya.
 
 ## Implementation decisions
 
@@ -150,7 +151,7 @@ Memajukan atau memundurkan deadline menghitung ulang tanda "Terlambat". Bagian "
 
 **CI dibagi menjadi pekerjaan paralel**: pemeriksaan kode, browser ukuran HP, dan browser ukuran laptop. Check `Verify` tetap ada dan hanya hijau kalau ketiganya hijau, jadi aturan `main` tidak berubah. *Kenapa:* test browser memakai 8 sampai 9,5 menit dari batas 20 menit, dan spec ini menambahnya.
 
-**Gelar dosen** (ditambahkan 2026-12-30) terdiri dari gelar depan dan gelar belakang. Keduanya opsional, dan hanya dosen itu sendiri yang bisa mengubahnya, di halaman Profil. Nama dan username tidak bisa diubah di sana. Gelar tampil di setiap tempat nama dosen muncul, yang di run ini hanya header.
+**Gelar dosen** (ditambahkan 2026-12-30) terdiri dari gelar depan dan gelar belakang. Keduanya opsional, dan hanya dosen itu sendiri yang bisa mengubahnya, di halaman Profil. Nama dan username tidak bisa diubah di sana. Gelar tampil di setiap tempat nama dosen muncul: di header dosen, dan di rincian Kelas yang dilihat mahasiswa (keputusan pemilik, 2026-12-30).
 
 Hak akses, bentuk error, bahasa, tampilan, dan WCAG mengikuti spec fondasi.
 
@@ -179,3 +180,36 @@ Penilaian, notifikasi, pembersihan file per semester, backup file, komentar, cek
 
 - Hitungan kasar: 240 mahasiswa x 4 tugas x 5 MB = 4,8 GB per semester. Angka sebenarnya belum dikonfirmasi dosen.
 - Belum terbukti: 25 MB dalam batas CPU 10 ms, dan penampil PDF di iPhone asli. pdf.js versi lama ("legacy") menyebut Chrome 125 dan Safari 18 sebagai batas terendahnya; HP yang lebih tua memakai tombol unduh.
+
+## Catatan hasil
+
+Ditulis 2026-12-31, saat run `lms-materi-tugas` ditutup. Bagian di atas adalah rencana; bagian ini mencatat apa yang benar-benar dibuat.
+
+**Yang selesai.** Semua user story punya implementasi di `feat/lms-materi-tugas`. Semua kode berjalan di lingkungan lokal. Versi sampai unggah dan buka materi pernah di-deploy ke lingkungan uji. Produksi belum di-deploy.
+
+**Status success criteria:**
+
+| Kriteria | Status per 2026-12-31 |
+|---|---|
+| Alamat file yang disalin ke mahasiswa Kelas lain menjawab 404 | Terbukti di test dan di browser |
+| Unggahan yang melewati 9 GB ditolak, dan ruang terpakai sama dengan isi R2 | Terbukti di test dengan R2 lokal, termasuk unggahan bersamaan. Skrip pencocoknya pernah dijalankan di lingkungan uji. Di walk, menghapus tugas dan materi mengembalikan angkanya persis |
+| Mengumpulkan file 10 MB dari HP dan melihat waktunya | Terbukti di browser berukuran HP, belum di HP asli |
+| Satu pengumpulan kelompok terlihat oleh semua anggotanya | Terbukti di test dan di browser |
+| Pengukuran CPU lolos | **Tidak terpenuhi untuk unggah 25 MB, dan diterima pemilik.** Lihat di bawah |
+| WCAG otomatis 0 pelanggaran di layar baru | Terbukti di mode terang dan gelap |
+
+**Yang berbeda dari rencana:**
+
+- **CPU unggah 25 MB.** Aturannya paling banyak 2 dari 100 di atas 8 ms. Pengukuran pertama menemukan 25. Setelah teks SQL di jalur unggah dan unduh disusun sekali saja, hasilnya 5. Semua permintaan tetap berhasil, dan pemilik menerimanya. Unduh 25 MB, unggah 5 MB, dan unduh 5 MB lolos. Batas file tetap 25 MB, dengan risiko sesekali unggahan besar gagal dan harus diulang. Rinciannya di `docs/cpu-gate.md`.
+- **Belum diukur di Cloudflare:** pengumpulan jawaban, daftar status, penghapusan tugas, dan nama dosen yang ikut dibaca bersama Kelas.
+- **Waktu pengumpulan** adalah saat server selesai menerima isi kirimannya, bukan saat permintaannya mulai. Kalau tidak, waktunya bisa diakali.
+- **Menghapus tugas** mengirim jumlah jawaban yang dilihat dosen. Kalau jumlahnya sudah berubah, tidak ada yang dihapus dan dosen diminta memeriksa lagi.
+- **Kiriman yang ditolak** selalu menyebut alasannya di atas bukti pengumpulan, dan file yang belum terkirim tetap ada.
+
+**Tambahan di luar rencana:** gelar dosen dengan halaman Profil, nama dosen di rincian Kelas mahasiswa, pertanyaan sebelum meninggalkan halaman dengan file yang belum terkirim, dan daftar pengumpulan yang ikut berubah saat kelompok diubah.
+
+**Diketahui dan diterima:**
+
+- Mahasiswa yang dipindah sebelum kedua kelompok punya jawaban mengumpulkan untuk kelompok barunya tanpa pemberitahuan khusus. Bukti kumpulnya menyebut kelompok yang benar.
+- Setelah membuka PDF jawaban, tombol Kembali mempertahankan saringan, tetapi dosen mendarat di atas halaman.
+- Belum dicoba: Safari di iPhone, HP asli, dan pembaca layar.
