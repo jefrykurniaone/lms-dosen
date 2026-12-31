@@ -12,10 +12,15 @@
 	import type { StatusList, StatusRow, SubmissionStatus } from '#lib/server/submission-status.ts';
 	import { formatWib } from '#lib/wib-time.ts';
 
-	type Props = { sectionId: string; assignmentId: string; kind: AssignmentKind };
+	type Props = {
+		sectionId: string;
+		assignmentId: string;
+		kind: AssignmentKind;
+		onreload: () => Promise<void>;
+	};
 	type Filter = 'all' | SubmissionStatus;
 
-	let { sectionId, assignmentId, kind }: Readonly<Props> = $props();
+	let { sectionId, assignmentId, kind, onreload }: Readonly<Props> = $props();
 
 	const id = $props.id();
 	const session = getSessionState();
@@ -43,6 +48,7 @@
 	let isLoading = $state(false);
 	let failure = $state('');
 	let reloaded = $state('');
+	let reads = 0;
 
 	const filter = $derived(filterOf(page.url.searchParams.get(FILTER_PARAMETER)));
 	const rows = $derived(list?.submissions ?? []);
@@ -76,27 +82,39 @@
 		return `${m.submissions_list_failed()} ${text}`;
 	}
 
-	async function load() {
-		if (isLoading) return;
-		isLoading = true;
-		reloaded = '';
+	async function answer(): Promise<() => void> {
 		try {
 			const path = `/api/sections/${sectionId}/assignments/${assignmentId}/submissions`;
-			list = await apiRequest<StatusList>(path);
-			failure = '';
+			const latest = await apiRequest<StatusList>(path);
+			return () => {
+				list = latest;
+				failure = '';
+			};
 		} catch (error) {
-			failure = explain(error);
-		} finally {
-			isLoading = false;
+			const explanation = explain(error);
+			return () => void (failure = explanation);
 		}
 	}
 
+	export async function read(): Promise<() => void> {
+		reads += 1;
+		const turn = reads;
+		const show = await answer();
+		return () => {
+			if (turn === reads) show();
+		};
+	}
+
 	async function reload() {
-		await load();
+		if (isLoading) return;
+		isLoading = true;
+		reloaded = '';
+		await onreload();
+		isLoading = false;
 		if (!failure) reloaded = m.submissions_list_reloaded();
 	}
 
-	void load();
+	void read().then((show) => show());
 </script>
 
 {#snippet facts({ owner, submittedAt, submittedBy, items }: StatusRow)}

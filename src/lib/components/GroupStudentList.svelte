@@ -82,14 +82,14 @@
 		const beside = row.nextElementSibling ?? row.previousElementSibling;
 		const successor = beside?.querySelector('select') ?? heading;
 		const anchor = anchorOf(row, select, heading);
-		const wasFocused = document.activeElement === select;
-		const isChoosing = wasFocused && isUnsent(studentId);
+		const hasHadFocus = document.activeElement === select;
+		const isChoosing = hasHadFocus && isUnsent(studentId);
 		return () => {
 			isRedrawing = false;
 			if (select.isConnected) return;
 			if (isChoosing) return document.getElementById(selectId(studentId))?.focus();
 			window.scrollBy({ top: topOf(anchor.element) - anchor.top, behavior: 'instant' });
-			if (wasFocused) successor.focus({ preventScroll: true });
+			if (hasHadFocus) successor.focus({ preventScroll: true });
 		};
 	}
 
@@ -158,6 +158,11 @@
 		place(student, to);
 	}
 
+	function leave(student: GroupMember) {
+		const draft = drafts[student.id];
+		if (draft !== undefined) commit(student, draft);
+	}
+
 	function choose(student: GroupMember, to: string) {
 		drafts[student.id] = to;
 		if (!isStepping) commit(student, to);
@@ -191,7 +196,7 @@
 			onkeydown={(event) => pressKey(event, student)}
 			onkeyup={() => (isStepping = false)}
 			onchange={(event) => choose(student, event.currentTarget.value)}
-			onblur={(event) => commit(student, event.currentTarget.value)}
+			onblur={() => leave(student)}
 		>
 			<option value="">{m.groups_ungrouped()}</option>
 			{#each roster.groups as option (option.id)}
