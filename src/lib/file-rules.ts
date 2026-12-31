@@ -27,11 +27,12 @@ export const CONTENT_TYPES: Record<FileFormat, string> = {
 	docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 };
 
-const NAME_AND_EXTENSION = /^(.*\S.*)\.([^.]+)$/su;
 const FORBIDDEN_IN_NAME = /[\p{Cc}\p{Cs}/\\]/u;
 
 export function fileFormatOf(name: string): FileFormat | null {
-	const extension = NAME_AND_EXTENSION.exec(name)?.[2]?.toLowerCase();
+	const dot = name.lastIndexOf('.');
+	if (dot < 0 || name.slice(0, dot).trim() === '') return null;
+	const extension = name.slice(dot + 1).toLowerCase();
 	return FILE_FORMATS.find((format) => format === extension) ?? null;
 }
 
