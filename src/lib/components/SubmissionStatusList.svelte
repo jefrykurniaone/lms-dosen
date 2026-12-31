@@ -121,8 +121,11 @@
 {/snippet}
 
 {#snippet entry(row: StatusRow)}
-	<li class="flex min-w-0 flex-col items-start gap-2 border-b py-3">
-		<h4 class="max-w-full font-medium wrap-anywhere">
+	<article
+		aria-labelledby="{id}-row-{row.owner.id}"
+		class="flex min-w-0 flex-col items-start gap-2 border-b py-3"
+	>
+		<h4 id="{id}-row-{row.owner.id}" class="max-w-full font-medium wrap-anywhere">
 			{row.owner.name}
 			{#if row.owner.kind === 'student'}
 				<span class="font-normal text-muted-foreground tabular-nums">
@@ -134,7 +137,7 @@
 			{STATUS_TEXTS[row.status]()}
 		</p>
 		{@render facts(row)}
-	</li>
+	</article>
 {/snippet}
 
 {#snippet filters()}
@@ -203,11 +206,11 @@
 				{kind === 'group' ? m.submissions_list_no_groups() : m.submissions_list_no_students()}
 			</p>
 		{:else}
-			<ul aria-labelledby="{id}-heading" class="border-t">
+			<div class="border-t">
 				{#each shown as row (row.owner.id)}
 					{@render entry(row)}
 				{/each}
-			</ul>
+			</div>
 		{/if}
 		{#if list.ungroupedStudents.length > 0}
 			{@render ungrouped(list.ungroupedStudents)}

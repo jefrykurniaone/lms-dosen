@@ -69,11 +69,10 @@ function handIn({ page }: Learner, api: string, items: object[] = [{ url: LINK }
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const statusList = (page: Page) => page.getByRole('region', { name: 'Pengumpulan' });
-const rows = (page: Page) => statusList(page).getByRole('list', { name: 'Pengumpulan' });
-const headings = (page: Page) => rows(page).getByRole('heading', { level: 4 });
+const headings = (page: Page) => statusList(page).getByRole('heading', { level: 4 });
 const rowOf = (page: Page, name: string) =>
-	rows(page)
-		.locator(':scope > li')
+	statusList(page)
+		.getByRole('article')
 		.filter({ has: page.getByRole('heading', { name }) });
 
 async function expectFilters(page: Page, names: string[], pressed: string) {
