@@ -32,6 +32,8 @@
 
 	let { sectionId, submission, titleId, onsend, oncancel }: Readonly<Props> = $props();
 
+	const UPLOAD = 'upload';
+	const LINK = 'link';
 	const id = $props.id();
 	const addFileId = `${id}-add-file`;
 	const MESSAGES: Record<string, () => string> = {
@@ -42,7 +44,7 @@
 	};
 	let nextKey = 0;
 
-	let rows = $state(untrack(() => (submission ? rowsOf(submission) : [rowOf('upload')])));
+	let rows = $state(untrack(() => (submission ? rowsOf(submission) : [rowOf(UPLOAD)])));
 	let failure = $state('');
 	let isHeld = $state(false);
 	let isPending = $state(false);
@@ -75,7 +77,7 @@
 
 	function rowsOf({ items }: SubmissionView): Row[] {
 		return items.map((item) =>
-			'file' in item ? rowOf('kept', item.file) : rowOf('link', null, item.url)
+			'file' in item ? rowOf('kept', item.file) : rowOf(LINK, null, item.url)
 		);
 	}
 
@@ -100,11 +102,11 @@
 		rows = rows.filter(({ key }) => key !== row.key);
 		failure = '';
 		announcement = m.submissions_removed({ name });
-		await focus(addFileId);
+		await focus(rows.length < ITEMS_PER_SUBMISSION ? addFileId : titleId);
 	}
 
 	function sendable(): Row[] {
-		return rows.filter(({ kind, file }) => kind === 'link' || file !== null);
+		return rows.filter(({ kind, file }) => kind === LINK || file !== null);
 	}
 
 	function itemOf({ file, url }: Row): SentItem {
@@ -112,7 +114,7 @@
 	}
 
 	function linkProblem({ kind, url }: Row): string {
-		if (kind !== 'link' || youtubeLinkOf(url)) return '';
+		if (kind !== LINK || youtubeLinkOf(url)) return '';
 		return url.trim() === '' ? m.submissions_link_required() : m.submissions_link_invalid();
 	}
 
@@ -127,26 +129,26 @@
 
 	function keepUnsent(known: string[], latest: SubmissionView | null) {
 		const unsent = sendable().filter((row) => {
-			if (row.kind === 'upload') return !known.includes(row.file?.id ?? '');
-			return row.kind === 'link' && !known.includes(youtubeLinkOf(row.url) ?? row.url);
+			if (row.kind === UPLOAD) return !known.includes(row.file?.id ?? '');
+			return row.kind === LINK && !known.includes(youtubeLinkOf(row.url) ?? row.url);
 		});
 		const next = [...(latest ? rowsOf(latest) : []), ...unsent];
-		rows = next.length > 0 ? next : [rowOf('upload')];
+		rows = next.length > 0 ? next : [rowOf(UPLOAD)];
 	}
 
 	function discardUploads() {
 		for (const { kind, file } of rows) {
-			if (kind === 'upload' && file) void discardUpload(sectionId, file.id);
+			if (kind === UPLOAD && file) void discardUpload(sectionId, file.id);
 		}
 	}
 
 	async function showFields({ fields }: ApiRequestError, sent: Row[]) {
 		const refused = fields.flatMap(({ field }) => sent[Number(field.split('.')[1])] ?? []);
 		for (const row of refused) {
-			if (row.kind === 'link') row.problem = m.submissions_link_invalid();
+			if (row.kind === LINK) row.problem = m.submissions_link_invalid();
 			row.file = null;
 		}
-		const hasLostFile = refused.some(({ kind }) => kind !== 'link');
+		const hasLostFile = refused.some(({ kind }) => kind !== LINK);
 		failure = hasLostFile ? m.submissions_file_gone() : m.failure_unexpected();
 		rows = rows.filter(({ kind, file }) => kind !== 'kept' || file !== null);
 		await focus(elementId(refused[0]));

@@ -20,7 +20,7 @@
 
 	type Props = { sectionId: string; assignment?: AssignmentView };
 	type Field = 'title' | 'instructions' | 'kind' | 'dueAt' | 'attachmentFileIds';
-	type Slot = { file: FileView | null; isUploading: boolean; hasProblem: boolean };
+	type Slot = { id: number; file: FileView | null; isUploading: boolean; hasProblem: boolean };
 	type Answer = { assignment: AssignmentView };
 
 	let { sectionId, assignment }: Readonly<Props> = $props();
@@ -54,7 +54,8 @@
 	let due = $state(saved ? wibMinuteOf(new Date(saved.dueAt)) : '');
 	let kept = $state(saved?.attachments ?? []);
 	let slots = $state<Slot[]>(
-		Array.from({ length: ATTACHMENTS_PER_ASSIGNMENT }, () => ({
+		Array.from({ length: ATTACHMENTS_PER_ASSIGNMENT }, (_, slotId) => ({
+			id: slotId,
 			file: null,
 			isUploading: false,
 			hasProblem: false

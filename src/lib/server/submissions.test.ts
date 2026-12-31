@@ -197,7 +197,7 @@ describe('a group assignment', () => {
 		] as const) {
 			await env.DB.prepare('update users set name = ? where id = ?').bind(name, id).run();
 		}
-		await group('Kelompok 1', classmate, student, removed);
+		const first = await group('Kelompok 1', classmate, student, removed);
 		await group('Kelompok 2', outsider);
 		await env.DB.prepare(`update enrollments set status = 'removed' where student_id = ?`)
 			.bind(removed.id)
@@ -206,6 +206,7 @@ describe('a group assignment', () => {
 		const shown = await view(student);
 		expect(shown).toEqual(await view(classmate));
 		expect(shown.group).toEqual({
+			id: first,
 			name: 'Kelompok 1',
 			members: [{ name: 'Zaki' }, { name: 'Budi' }]
 		});

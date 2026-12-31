@@ -28,6 +28,8 @@
 	let isOpen = $state(false);
 	let isPending = $state(false);
 	let isUploading = $state(false);
+	let hasProblem = $state(false);
+	let isHeld = $state(false);
 	let hasSubmitted = $state(false);
 	let failure = $state('');
 	let title = $state('');
@@ -41,6 +43,7 @@
 	const titleError = $derived(
 		hasSubmitted && title.trim() === '' ? m.materials_name_required() : ''
 	);
+	const notice = $derived(isHeld ? m.files_save_held() : failure);
 
 	function discard() {
 		if (file && !isPending) void discardUpload(sectionId, file.id);
@@ -51,7 +54,7 @@
 		if (isPending) return;
 		if (shouldOpen) {
 			title = suggestedTitle = failure = '';
-			hasSubmitted = isUploading = false;
+			hasSubmitted = isUploading = hasProblem = isHeld = false;
 		}
 		discard();
 		isOpen = shouldOpen;
@@ -96,6 +99,7 @@
 		if (isPending) return;
 		hasSubmitted = true;
 		failure = '';
+		isHeld = hasProblem;
 		if (!file) return document.getElementById(`${id}-file`)?.focus();
 		if (title.trim() === '') return document.getElementById(`${id}-title`)?.focus();
 		void save(file.id);
@@ -114,6 +118,13 @@
 			error={fileError}
 			bind:file
 			bind:isUploading
+			bind:hasProblem={
+				() => hasProblem,
+				(value) => {
+					hasProblem = value;
+					if (!value) isHeld = false;
+				}
+			}
 			onchosen={suggestTitle}
 		/>
 		<div class="flex flex-col gap-2">
@@ -131,8 +142,8 @@
 			{/if}
 		</div>
 		<div role="alert" class="empty:hidden">
-			{#if failure}
-				<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{failure}</p>
+			{#if notice}
+				<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{notice}</p>
 			{/if}
 		</div>
 		<div class="flex flex-wrap justify-end gap-2">

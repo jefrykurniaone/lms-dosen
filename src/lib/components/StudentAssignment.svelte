@@ -72,8 +72,8 @@
 	}
 
 	function noticeOf(before: OwnSubmission | null, latest: OwnSubmission, hasUnsent: boolean) {
-		const group = latest.group?.name;
-		if (group && group !== before?.group?.name) return moveNotice(latest, group, hasUnsent);
+		const { group } = latest;
+		if (group && group.id !== before?.group?.id) return moveNotice(latest, group.name, hasUnsent);
 		return changeNotice(before, latest);
 	}
 

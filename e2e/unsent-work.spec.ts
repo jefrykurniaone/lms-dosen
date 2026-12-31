@@ -132,10 +132,13 @@ test('too many items after a refusal are explained at once', async ({ page, brow
 	await expect(tooMany(first)).toBeVisible();
 	await expect(heading(first, 'Jawaban kelompok')).toBeFocused();
 	await expectAccessible(first);
+	const formTitle = first.locator('legend', { hasText: 'Ganti jawaban' });
 	await button(first, 'Hapus Link YouTube 1').click();
 	await expect(tooMany(first)).toBeVisible();
+	await expect(formTitle).toBeFocused();
 	await button(first, 'Hapus Link YouTube 1').click();
 	await expect(tooMany(first)).toHaveCount(0);
+	await expect(formTitle).toBeFocused();
 	await button(first, 'Kumpulkan').click();
 	await expect(heading(first, 'Sudah dikumpulkan')).toBeVisible();
 	await expect(first.getByRole('link', { name: 'Unduh bagian.pdf' })).toBeVisible();

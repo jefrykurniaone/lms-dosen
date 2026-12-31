@@ -62,6 +62,8 @@
 	let typed = $state('');
 	let failure = $state('');
 	let removal = $state.raw<object | null>(null);
+	let statusList = $state<{ read: () => Promise<() => void> }>();
+	let groupEditor = $state<{ reload: () => Promise<void> } | null>();
 
 	const isClosed = $derived(assignment.closedAt !== null);
 
@@ -69,6 +71,15 @@
 		const field = error instanceof ApiRequestError ? error.fields[0] : undefined;
 		const key = field ? `${field.field}.${field.code}` : failureCode(error);
 		return (FAILURES[key] ?? m.failure_unexpected)();
+	}
+
+	function readList(): Promise<() => void> {
+		return statusList?.read() ?? Promise.resolve(() => {});
+	}
+
+	async function reloadLists() {
+		if (groupEditor) return groupEditor.reload();
+		(await readList())();
 	}
 
 	async function setClosed(shouldClose: boolean) {
@@ -167,10 +178,23 @@
 	</Button>
 </div>
 
-<SubmissionStatusList {sectionId} assignmentId={assignment.id} kind={assignment.kind} />
+<SubmissionStatusList
+	bind:this={statusList}
+	{sectionId}
+	assignmentId={assignment.id}
+	kind={assignment.kind}
+	onreload={reloadLists}
+/>
 
 {#if assignment.kind === 'group'}
-	<GroupEditor {sectionId} assignmentId={assignment.id} {ask} {failureOf} />
+	<GroupEditor
+		bind:this={groupEditor}
+		{sectionId}
+		assignmentId={assignment.id}
+		{ask}
+		{failureOf}
+		{readList}
+	/>
 {/if}
 
 <Dialog.Root bind:open={() => isAsking, changeAsking}>

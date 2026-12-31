@@ -224,3 +224,44 @@ test('an assignment that is already gone leads back to the list', async ({ page,
 	await expect(page.getByText(`Tugas ${TITLE} sudah tidak ada.`)).toBeVisible();
 	await expect(page.locator('#content')).toBeFocused();
 });
+
+test('a reload never sends back a student who was moved elsewhere', async ({ page, browser }) => {
+	const { address, api, learners } = await openClass(page, browser, 'group', 1);
+	const [{ studentNumber }] = learners as [Learner];
+	type Made = { group: { id: string } };
+	const { group } = await call<Made>(page, 'POST', `${api}/groups`, { name: 'Kelompok 1' });
+	await page.goto(address);
+	const choice = page.getByRole('combobox', { name: new RegExp(studentNumber) });
+	await expect(choice).toBeVisible();
+	type Roster = { ungroupedStudents: { id: string }[] };
+	const { ungroupedStudents } = await call<Roster>(page, 'GET', `${api}/groups`);
+	const membership = `${api}/group-memberships/${ungroupedStudents[0]!.id}`;
+	await call(page, 'PUT', membership, { groupId: group.id });
+	const gate = Promise.withResolvers<void>();
+	await page.route('**/assignments/*/groups', async (route) => {
+		await gate.promise;
+		await route.continue();
+	});
+	const sent: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().includes('/group-memberships/')) sent.push(request.method());
+	});
+
+	await button(page, 'Muat ulang daftar').click();
+	await choice.focus();
+	gate.resolve();
+	await expect(page.getByRole('heading', { name: 'Kelompok 1 (1)' })).toBeVisible();
+	await expect(statusList(page)).toContainText('Daftar sudah diperbarui.');
+
+	expect(sent).toEqual([]);
+});
+
+test('a link handed in twice is listed twice', async ({ page, browser }) => {
+	const { address, api, learners } = await openClass(page, browser, 'individual', 1);
+	const [sender] = learners as [Learner];
+	await handIn(sender, api, [{ url: LINK }, { url: LINK }]);
+
+	await page.goto(address);
+
+	await expect(rowOf(page, sender.name).getByRole('link', { name: LINK })).toHaveCount(2);
+});
