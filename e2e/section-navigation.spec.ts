@@ -25,7 +25,7 @@ const LEAST_TARGET = 24;
 
 const STOPS = [
 	{ link: 'Tugas', reads: ['/assignments'], shows: 'Belum ada tugas.' },
-	{ link: 'Nilai', reads: [], shows: 'Belum ada penilaian.' },
+	{ link: 'Nilai', reads: ['/grading-scheme'], shows: 'Belum ada penilaian.' },
 	{ link: 'Mahasiswa', reads: ['/enrollments'], shows: /^Belum ada mahasiswa di Kelas ini/ },
 	{ link: 'Pengaturan', reads: [], shows: 'Ubah nama kelas' },
 	{ link: 'Materi', reads: ['/materials'], shows: NO_MATERIALS },

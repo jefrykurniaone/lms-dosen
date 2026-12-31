@@ -20,6 +20,7 @@
 	import { apiRequest, ApiRequestError } from '#lib/api-client.ts';
 	import { failureCode } from '#lib/auth-client.ts';
 	import AssignmentDeleteDialog from '#lib/components/AssignmentDeleteDialog.svelte';
+	import AssignmentScoring from '#lib/components/AssignmentScoring.svelte';
 	import GroupEditor from '#lib/components/GroupEditor.svelte';
 	import SubmissionStatusList from '#lib/components/SubmissionStatusList.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
@@ -151,6 +152,8 @@
 		found?.find((element) => element !== null)?.focus();
 	}
 </script>
+
+<AssignmentScoring {sectionId} {assignment} />
 
 <div class="flex flex-wrap gap-2 border-t pt-4">
 	<Button
