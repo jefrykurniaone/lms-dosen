@@ -55,7 +55,8 @@
 		if (failed) return m.submissions_held_by_problem();
 		return isUploading ? m.submissions_wait_upload() : '';
 	});
-	const message = $derived(failure || (isHeld ? held : ''));
+	const excess = $derived(excessProblem(sendable().length));
+	const message = $derived(failure || (isHeld ? held : '') || excess);
 	const draft = $derived(JSON.stringify(rows.flatMap(draftOf)));
 	const saved = $derived(
 		JSON.stringify(
@@ -116,7 +117,10 @@
 	}
 
 	function countProblem(count: number): string {
-		if (count === 0) return m.submissions_empty();
+		return count === 0 ? m.submissions_empty() : excessProblem(count);
+	}
+
+	function excessProblem(count: number): string {
 		const maximum = ITEMS_PER_SUBMISSION;
 		return count > maximum ? m.submissions_too_many({ maximum }) : '';
 	}
