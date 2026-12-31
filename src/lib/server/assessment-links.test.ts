@@ -201,6 +201,28 @@ describe('the link of an assignment', () => {
 		expect((await unlink(work, sectionA, student)).status).toBe(403);
 		expect(await links()).toEqual([row(work, essay)]);
 	});
+
+	it('takes no change from another site, on any of the four operations', async () => {
+		const work = await assignment();
+		const free = await assignment();
+		await link(work, essay);
+		const made = `/api/sections/${sectionA}/assessments`;
+		const fields = { componentId, name: 'Baru', hasRubric: false, assignmentId: null };
+		const headers = { cookie: lecturer.cookie, origin: 'https://other.example' };
+		const changes = [
+			['PUT', path(sectionA, free), { assessmentId: quiz }],
+			['DELETE', path(sectionA, work), undefined],
+			['POST', made, fields],
+			['PATCH', `${made}/${essay}`, { name: 'Lain' }]
+		] as const;
+
+		for (const [method, url, body] of changes) {
+			expect((await send(method, url, body, headers)).status, method).toBe(403);
+		}
+		expect(await links()).toEqual([row(work, essay)]);
+		const names = await env.DB.prepare('select name from assessments order by name').all();
+		expect(names.results).toEqual([{ name: 'Esai' }, { name: 'Kuis' }]);
+	});
 });
 
 describe('a group assignment whose assessment has scores in the section', () => {
