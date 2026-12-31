@@ -1,0 +1,7 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"scores_heading": "Nilai",
+	"scores_title": "Nilai {name} | LMS",
+	"scores_empty": "Belum ada penilaian.",
+	"scores_scheme_link": "Pengaturan penilaian"
+}
