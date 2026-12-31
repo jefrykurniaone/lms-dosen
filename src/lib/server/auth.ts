@@ -5,6 +5,7 @@ import { deleteSessionCookie, setSessionCookie } from 'better-auth/cookies';
 import { betterAuth } from 'better-auth/minimal';
 import { username as usernamePlugin } from 'better-auth/plugins/username';
 import { and, eq, not } from 'drizzle-orm';
+import type { LecturerTitles } from '#lib/display-name.ts';
 import { ApiError, HTTP_STATUS } from '#lib/server/api-error.ts';
 import { getDb } from '#lib/server/db/client.ts';
 import { accounts, sessions, users, verifications, type UserRole } from '#lib/server/db/schema.ts';
@@ -16,7 +17,7 @@ import {
 import { hashPasswordKey, verifyPasswordKey } from '#lib/server/password-hash.ts';
 import { isValidUsername, normalizeUsername } from '#lib/username.ts';
 
-export type SessionUser = {
+export type SessionUser = LecturerTitles & {
 	id: string;
 	username: string;
 	name: string;
@@ -34,6 +35,8 @@ export const TEST_SECRET_PREFIX = 'insecure-test-only-';
 
 const MODES_WITH_TEST_SECRET = ['test', 'e2e'];
 const UNUSED_HASH = '0'.repeat(64);
+const NO_TITLES: LecturerTitles = { titlePrefix: null, titleSuffix: null };
+const OPTIONAL_TEXT = { type: 'string', required: false, input: false } as const;
 const PASSWORDS_STAY_OUTSIDE =
 	'Better Auth never hashes or checks a password here; login-attempts.ts does';
 
@@ -107,6 +110,8 @@ function createAuth(secret: string) {
 		user: {
 			additionalFields: {
 				role: { type: 'string', required: true, input: false },
+				titlePrefix: OPTIONAL_TEXT,
+				titleSuffix: OPTIONAL_TEXT,
 				mustChangePassword: { type: 'boolean', required: true, defaultValue: false, input: false }
 			}
 		},
@@ -139,17 +144,25 @@ function cookieOnly(headers: Headers): Headers {
 	return new Headers({ cookie: headers.get('cookie') ?? '' });
 }
 
-function toSessionUser(user: {
+type StoredUser = Partial<LecturerTitles> & {
 	id: string;
 	name: string;
 	username?: string | null;
 	role: string;
 	mustChangePassword: boolean;
-}): SessionUser {
+};
+
+function titlesOf({ role, titlePrefix, titleSuffix }: StoredUser): LecturerTitles {
+	if (role !== 'lecturer') return NO_TITLES;
+	return { titlePrefix: titlePrefix ?? null, titleSuffix: titleSuffix ?? null };
+}
+
+function toSessionUser(user: StoredUser): SessionUser {
 	return {
 		id: user.id,
 		username: user.username ?? '',
 		name: user.name,
+		...titlesOf(user),
 		role: user.role as UserRole,
 		mustChangePassword: user.mustChangePassword
 	};

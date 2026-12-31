@@ -22,7 +22,7 @@
 
 	let {
 		name,
-		nameClass = 'max-w-48 truncate px-2',
+		nameClass = 'max-w-48 truncate px-2 lg:max-w-md',
 		itemClass,
 		children,
 		onfailureclosed
@@ -55,6 +55,16 @@
 </script>
 
 <span class={['text-sm text-muted-foreground', nameClass]}>{name}</span>
+{#if session.user?.role === 'lecturer'}
+	<Button
+		href={resolve('/profile')}
+		variant="ghost"
+		class={itemClass}
+		aria-current={page.route.id === '/profile' ? 'page' : undefined}
+	>
+		{m.profile_heading()}
+	</Button>
+{/if}
 <Button
 	href={resolve('/password')}
 	variant="ghost"

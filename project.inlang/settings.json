@@ -11,7 +11,8 @@
 			"./messages/{locale}/storage.json",
 			"./messages/{locale}/assignments.json",
 			"./messages/{locale}/groups.json",
-			"./messages/{locale}/submissions.json"
+			"./messages/{locale}/submissions.json",
+			"./messages/{locale}/profile.json"
 		]
 	}
 }

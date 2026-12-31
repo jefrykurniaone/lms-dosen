@@ -1,5 +1,6 @@
 import { createContext } from 'svelte';
 import { apiRequest, ApiRequestError } from '#lib/api-client.ts';
+import type { LecturerTitles } from '#lib/display-name.ts';
 import { derivePasswordKey } from '#lib/password-key.ts';
 import type { SessionUser } from '#lib/server/auth.ts';
 import { isValidUsername, normalizeUsername } from '#lib/username.ts';
@@ -42,6 +43,14 @@ export async function changePassword(
 	const { user } = await apiRequest<{ user: SessionUser }>('/api/password-changes', {
 		method: 'POST',
 		body: { currentPasswordKey, passwordKey }
+	});
+	return user;
+}
+
+export async function saveLecturerTitles(titles: LecturerTitles): Promise<SessionUser> {
+	const { user } = await apiRequest<{ user: SessionUser }>('/api/lecturer-profiles/mine', {
+		method: 'PUT',
+		body: titles
 	});
 	return user;
 }

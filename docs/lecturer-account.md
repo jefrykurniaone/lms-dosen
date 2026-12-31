@@ -14,6 +14,10 @@ The same command recovers an account whose password is forgotten: run it again w
 
 A username that belongs to a student is refused, and nothing changes.
 
+## Titles
+
+The lecturer adds academic titles on the Profil page (`/profile`): one before the name (`Dr.`) and one after it (`M.Hum.`), both optional and at most 50 characters. The full name, such as `Dr. Nama Contoh, M.Hum.`, shows in the lecturer's header and in the Kelas details that students see. The name and username cannot be changed there, and the link command does not touch the titles.
+
 ## Local database
 
 For development and for walking through the app by hand:

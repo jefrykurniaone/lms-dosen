@@ -64,7 +64,8 @@ describe('POST /api/sections', () => {
 			name: '1A',
 			course: { id: parts.courseId, name: 'Logika' },
 			program: { id: parts.programId, name: 'Arkeologi' },
-			term: { id: parts.termId, startYear: 2026, parity: 'odd' }
+			term: { id: parts.termId, startYear: 2026, parity: 'odd' },
+			lecturer: { name: 'Nama dosen.satu', titlePrefix: null, titleSuffix: null }
 		});
 		expect(await (await call('GET', `/api/sections/${section.id}`)).json()).toEqual({ section });
 		expect((await call('GET', `/api/sections/${section.id}`, undefined, other)).status).toBe(404);

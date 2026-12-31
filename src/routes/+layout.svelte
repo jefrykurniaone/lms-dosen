@@ -15,6 +15,7 @@
 	import LocaleToggle from '#lib/components/LocaleToggle.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import { Toaster } from '#lib/components/ui/sonner/index.ts';
+	import { displayName } from '#lib/display-name.ts';
 	import { IsMobile } from '#lib/hooks/is-mobile.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -80,10 +81,10 @@
 			<a href={resolve('/')} class="rounded-md px-1 py-1 text-lg font-bold">{m.app_name()}</a>
 			<div class="flex min-w-0 flex-wrap items-center justify-end gap-1">
 				{#if session.user && phone.current}
-					<HeaderMenu name={session.user.name} bind:isOpen={isMenuOpen} />
+					<HeaderMenu name={displayName(session.user)} bind:isOpen={isMenuOpen} />
 				{:else}
 					{#if session.user}
-						<AccountMenu name={session.user.name} />
+						<AccountMenu name={displayName(session.user)} />
 					{/if}
 					<LocaleToggle />
 					<ThemeToggle />

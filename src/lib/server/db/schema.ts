@@ -28,6 +28,8 @@ export const users = sqliteTable(
 	{
 		id: text('id').primaryKey(),
 		name: text('name').notNull(),
+		titlePrefix: text('title_prefix'),
+		titleSuffix: text('title_suffix'),
 		email: text('email').notNull().unique(),
 		emailVerified: integer('email_verified', BOOLEAN).notNull().default(false),
 		image: text('image'),

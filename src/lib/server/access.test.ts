@@ -4,7 +4,8 @@ import {
 	listOpenSections,
 	manageSection,
 	openSection,
-	requireLecturer
+	requireLecturer,
+	type SectionView
 } from '#lib/server/access.ts';
 import {
 	count,
@@ -151,11 +152,26 @@ describe('a section address', () => {
 		expect((await changeSection('GET', sectionId, accounts.active)).status).toBe(404);
 	});
 
-	it('gives a student the section without naming its owner', async () => {
-		const text = await (await changeSection('GET', sectionId, accounts.active)).text();
+	it('gives a student the name and titles of the owner, without the id or username', async () => {
+		await env.DB.prepare(
+			'update users set name = ?, title_prefix = ?, title_suffix = ? where id = ?'
+		)
+			.bind('Dosen Contoh', 'Dr.', 'M.Hum.', accounts.owner.id)
+			.run();
 
-		expect(text).not.toContain(accounts.owner.id);
+		const text = await (await changeSection('GET', sectionId, accounts.active)).text();
+		const listed = await (await call('GET', '/api/sections', accounts.active)).text();
+
+		const lecturer = { name: 'Dosen Contoh', titlePrefix: 'Dr.', titleSuffix: 'M.Hum.' };
 		expect(JSON.parse(text)).toMatchObject({ section: { id: sectionId, name: '1A' } });
+		expect((JSON.parse(text) as { section: SectionView }).section.lecturer).toEqual(lecturer);
+		expect((JSON.parse(listed) as { sections: SectionView[] }).sections[0]?.lecturer).toEqual(
+			lecturer
+		);
+		for (const answer of [text, listed]) {
+			expect(answer).not.toContain(accounts.owner.id);
+			expect(answer).not.toContain('dosen.satu');
+		}
 	});
 });
 
