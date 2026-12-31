@@ -10,6 +10,7 @@ import {
 	signInAsStudent,
 	type SampleSection
 } from './classroom.ts';
+import { expectDownloadName } from './download.ts';
 import { useLanguage } from './header.ts';
 
 const UPLOADS = '**/api/sections/*/files?*';
@@ -104,7 +105,7 @@ test('a student of the class downloads exactly what the lecturer saved', async (
 	const download = page.waitForEvent('download');
 	await page.getByRole('link', { name: `Unduh ${NAME}` }).click();
 	const received = await download;
-	expect(received.suggestedFilename()).toBe(NAME);
+	expectDownloadName(received, NAME);
 	expect(readFileSync(await received.path()).equals(file.buffer)).toBe(true);
 });
 

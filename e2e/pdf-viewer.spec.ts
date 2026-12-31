@@ -9,6 +9,7 @@ import {
 	signInAsNewLecturer,
 	signInAsStudent
 } from './classroom.ts';
+import { expectDownloadName } from './download.ts';
 
 const FILE_ADDRESS = /\/api\/sections\/[^/]+\/files\/[^/?]+$/;
 const WORKER_ADDRESS = '**/pdf.worker*';
@@ -99,7 +100,7 @@ async function expectDownload(page: Page, name: string, bytes: Buffer) {
 	const download = page.waitForEvent('download');
 	await page.getByRole('link', { name: `Unduh ${name}` }).click();
 	const received = await download;
-	expect(received.suggestedFilename()).toBe(name);
+	expectDownloadName(received, name);
 	expect(readFileSync(await received.path()).equals(bytes)).toBe(true);
 }
 
