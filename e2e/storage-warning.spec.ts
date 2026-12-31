@@ -289,5 +289,8 @@ test('the upload progress is filled with the brand colour in both modes', async 
 	await page.goto(`/sections/${section.id}`);
 	await page.getByRole('button', { name: 'Tambah materi' }).click();
 	await page.getByRole('dialog').locator('input[type="file"]').setInputFiles(SAMPLE_FILE);
+	await page
+		.getByRole('dialog')
+		.evaluate((dialog) => Promise.all(dialog.getAnimations().map(({ finished }) => finished)));
 	await expectBrandFill(page.getByRole('progressbar'));
 });
