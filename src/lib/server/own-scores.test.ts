@@ -19,6 +19,7 @@ const PROJECT = 'id-proyek';
 const FINAL_EXAM = 'id-uas';
 const MINE = 'id-kelompok-saya';
 const OTHERS = 'id-kelompok-lain';
+const PARALLEL = 'id-kelompok-paralel';
 const MATE = 'id-teman';
 const STRANGER = 'id-lain';
 const REMOVED = 'id-keluar';
@@ -78,14 +79,10 @@ async function publish(assessmentId: string, isPublished = true) {
 const score = (assessment_id: string, value: number, student_id = student.id, id = sectionId) =>
 	insertRow('scores', { assessment_id, section_id: id, student_id, value, updated_at: 0 });
 
-const groupScore = (group_id: string, value: number) =>
-	insertRow('group_scores', {
-		assessment_id: PROJECT,
-		section_id: sectionId,
-		group_id,
-		value,
-		updated_at: 0
-	});
+function groupScore(group_id: string, value: number, section_id = sectionId) {
+	const row = { assessment_id: PROJECT, section_id, group_id, value, updated_at: 0 };
+	return insertRow('group_scores', row);
+}
 
 async function scoreAll(except: string[] = []) {
 	for (const { id, value } of ASSESSMENTS) if (!except.includes(id)) await score(id, value);
@@ -97,11 +94,14 @@ async function addStudent(id: string, status?: 'removed') {
 	await enroll(sectionId, id, status);
 }
 
-async function addGroups(assignment_id: string, groups: Record<string, string[]>) {
-	const task = { section_id: sectionId, title: 'Proyek', instructions: '', due_at: 0, ...TIMES };
+async function addGroups(
+	assignment_id: string,
+	groups: Record<string, string[]>,
+	section_id = sectionId
+) {
+	const task = { section_id, title: 'Proyek', instructions: '', due_at: 0, ...TIMES };
 	await insertRow('assignments', { ...task, id: assignment_id, kind: 'group' });
-	const link = { assessment_id: PROJECT, section_id: sectionId, assignment_id };
-	await insertRow('assessment_links', link);
+	await insertRow('assessment_links', { assessment_id: PROJECT, section_id, assignment_id });
 	for (const [id, members] of Object.entries(groups)) {
 		await insertRow('assignment_groups', { id, assignment_id, name: id, name_key: id, ...TIMES });
 		for (const student_id of members) {
@@ -223,13 +223,20 @@ describe('the scores of others', () => {
 		await prepareScheme();
 		const parallel = await createParallelSection(lecturer, sectionId);
 		await enroll(parallel, student.id);
+		await addGroups('id-tugas-paralel', { [PARALLEL]: [student.id] }, parallel);
+		await env.DB.prepare(
+			'delete from assignment_group_members where group_id = ? and student_id = ?'
+		)
+			.bind(MINE, student.id)
+			.run();
 		const foreign: number[] = [];
 		const next = () => foreign[foreign.push(1101 + foreign.length * 7) - 1]!;
 		for (const { id } of ASSESSMENTS) {
 			for (const other of [MATE, STRANGER, REMOVED]) await score(id, next(), other);
 			await score(id, next(), student.id, parallel);
 		}
-		await groupScore(OTHERS, next());
+		for (const id of [MINE, OTHERS]) await groupScore(id, next());
+		await groupScore(PARALLEL, next(), parallel);
 		const nothing = await read();
 		const values = nothing.components.flatMap(({ assessments }) =>
 			assessments.map(({ value }) => value)
