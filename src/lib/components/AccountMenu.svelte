@@ -22,7 +22,7 @@
 
 	let {
 		name,
-		nameClass = 'max-w-48 truncate px-2 lg:max-w-md',
+		nameClass = 'max-w-48 px-2 wrap-anywhere lg:max-w-md',
 		itemClass,
 		children,
 		onfailureclosed
