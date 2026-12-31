@@ -25,7 +25,7 @@ const UNSAVED = 'Belum disimpan. Tekan Enter.';
 const DIALOGS = [
 	{
 		language: 'Bahasa Indonesia',
-		cancel: 'Batal',
+		buttons: { cancel: 'Batal', remove: 'Keluarkan' },
 		none: UNGROUPED,
 		move: 'Pindahkan {name} ke {group}?',
 		leave: 'Keluarkan {name} dari {group}?',
@@ -34,7 +34,7 @@ const DIALOGS = [
 	},
 	{
 		language: 'English',
-		cancel: 'Cancel',
+		buttons: { cancel: 'Cancel', remove: 'Remove' },
 		none: 'Without a group',
 		move: 'Move {name} to {group}?',
 		leave: 'Remove {name} from {group}?',
@@ -44,7 +44,6 @@ const DIALOGS = [
 ] as const;
 
 type Way = (page: Page, student: SampleStudent, group: string) => Promise<void>;
-
 test.afterEach(clearCoursework);
 
 async function send<T>(page: Page, method: string, path: string, data: object): Promise<T> {
@@ -175,7 +174,7 @@ test('moving into the list above keeps the place, confirmed or not', async ({ pa
 		FIRST_GROUPED
 	);
 	await page.goto(address);
-	const confirm = page.getByRole('button', { name: 'Pindahkan', exact: true });
+	const confirm = page.getByRole('button', { name: 'Keluarkan', exact: true });
 	let index = FIRST_GROUPED + TWENTY_FIRST;
 	const moveNext = async (choose: Way, answer?: () => Promise<void>) => {
 		const pair = students.slice(index, index + 2);
@@ -292,7 +291,9 @@ for (const texts of DIALOGS) {
 			await expect(dialog.getByText(body, { exact: true })).toBeVisible();
 			expect(await page.evaluate('document.documentElement.scrollWidth')).toBe(NARROWEST.width);
 			await expectAccessible(page);
-			await dialog.getByRole('button', { name: texts.cancel }).click();
+			const remove = dialog.getByRole('button', { name: texts.buttons.remove, exact: true });
+			await expect(remove).toHaveCount(choice === texts.none ? 1 : 0);
+			await dialog.getByRole('button', { name: texts.buttons.cancel }).click();
 			await expect(dialog).toHaveCount(0);
 		}
 	});

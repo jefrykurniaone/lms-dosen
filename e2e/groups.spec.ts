@@ -215,7 +215,7 @@ test('a move out of or into a submitted group is explained first', async ({ page
 	await expect(choiceOf(page, member!)).toBeFocused();
 	await expectChoice(page, member!, 'Kelompok 1');
 	await press(page, choiceOf(page, member!), 'ArrowUp', 'Tab');
-	await press(page, dialog.getByRole('button', { name: 'Pindahkan' }), 'Enter');
+	await press(page, dialog.getByRole('button', { name: 'Keluarkan' }), 'Enter');
 	await expect(heading(page, 'Belum punya kelompok (2)')).toBeVisible();
 	await expect(heading(page, 'Kelompok 1 (0)')).toBeFocused();
 	await pick(page, other!, 'Kelompok 1');

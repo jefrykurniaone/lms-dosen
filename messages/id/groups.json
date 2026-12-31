@@ -28,6 +28,7 @@
 	"groups_move_keeps": "Jawaban {group} tetap milik {group}. {name} tidak bisa lagi membukanya.",
 	"groups_move_joins": "{name} ikut memakai jawaban {group} yang sudah masuk.",
 	"groups_move_confirm": "Pindahkan",
+	"groups_remove_confirm": "Keluarkan",
 	"groups_moved": "{name}: {group}.",
 	"groups_move_failed": "{name} tidak jadi dipindah. {reason}",
 	"groups_gone": "Kelompok itu sudah tidak ada.",

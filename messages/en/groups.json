@@ -28,6 +28,7 @@
 	"groups_move_keeps": "The submission of {group} stays with {group}. {name} can no longer open it.",
 	"groups_move_joins": "{name} shares the submission that {group} has already sent.",
 	"groups_move_confirm": "Move",
+	"groups_remove_confirm": "Remove",
 	"groups_moved": "{name}: {group}.",
 	"groups_move_failed": "{name} was not moved. {reason}",
 	"groups_gone": "That group no longer exists.",
