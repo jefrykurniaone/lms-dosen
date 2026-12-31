@@ -77,7 +77,7 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 ## Database
 
 - `getDb()` in `src/lib/server/db/client.ts` returns Drizzle on the `DB` binding. Bindings are declared in `cloudflare.config.ts` and typed by `npm run sync`; read them from `cloudflare:workers`.
-- Migrations live in `drizzle/`. After changing `src/lib/server/db/schema.ts`, make one with `npx drizzle-kit generate --name <name>`. Vitest applies them when the folder exists. A local server needs `cf d1 migrations apply <local id from cloudflare.config.ts> --dir drizzle --local`, with `--persist-to .cloudflare/state-e2e` inside the `preview:e2e` script for browser tests.
+- Migrations live in `drizzle/`. After changing `schema.ts`, `coursework-schema.ts` or `grading-schema.ts` in `src/lib/server/db/`, make one with `npx drizzle-kit generate --name <name>`. Vitest applies them when the folder exists. A local server needs `cf d1 migrations apply <local id from cloudflare.config.ts> --dir drizzle --local`, with `--persist-to .cloudflare/state-e2e` inside the `preview:e2e` script for browser tests.
 - Never run `cf d1` without `--local`, `cf deploy` or `npm run deploy:backup`, unless the owner asked for it: all reach the real Cloudflare account.
 - `violationOf(error)` from `#lib/server/catalog.ts` answers `unique`, `foreign_key` or `null` for a failed Drizzle query.
 - A query on the path of file upload or download goes through `compileQuery` from `#lib/server/db/compiled-query.ts`, because building SQL text took over half the CPU time of the app code in an upload. Write it once at module level with `sql.placeholder(name)`, or `valueFor(column, name)` for a timestamp in a condition or in `sql` text; then call `execute(values)`, or `bind(values)` inside `env.DB.batch`, whose rows stay raw. Other queries use `getDb()` directly.
@@ -109,7 +109,24 @@ PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   
 - `revision` is a random number, not a counter: compare it for equality only. A counter would let the loser of two simultaneous submissions pass for the winner.
 - Late is never stored. Compute it with `isLate(submittedAt, dueAt)` from `submission-state.ts`: exactly at the deadline is on time.
 - A YouTube link is checked with `youtubeLinkOf` from `#lib/youtube-link.ts`, on the screen and on the server.
-- A browser test that leaves materials or assignments calls `clearCoursework()` from `e2e/classroom.ts` in `afterEach`, because a Kelas with either cannot be deleted.
+- A browser test that leaves materials or assignments calls `clearCoursework()` from `e2e/classroom.ts` in `afterEach`, because a Kelas with either cannot be deleted. It also empties the grading tables. `saveSampleScheme(page, sectionId)` saves a scheme and answers its components.
+
+## Grading
+
+```
+GET /api/sections/{sectionId}/grading-scheme   -> 200 { "scheme": Scheme | null, "parallelSections": [{ "id", "name" }] }
+PUT /api/sections/{sectionId}/grading-scheme   { "revision", "components": [{ "id", "name", "weight" }], "rubricMinimums", "letterGrades": [{ "name", "minimum" }] }   -> 200, the same as GET
+```
+
+- Scores, weights and minimums are integers in hundredths in the database, the API and every calculation: 82.5 is `8250` and 25% is `2500`. Only `#lib/scoring/score-text.ts` turns them into text and back.
+- `src/lib/scoring/` holds pure modules for the browser and the server, without Paraglide, Svelte or server code: `final-score.ts` and `grades.ts` compute, `score-text.ts` reads and writes numbers, and `scheme-rules.ts` lists the problems of a scheme per field.
+- Parallel sections (Kelas paralel) have the same lecturer, course, program and term, and share one grading scheme. The scheme is found through those four columns and never stored in the Kelas. A Kelas without a saved scheme has `"scheme": null`.
+- `grading-scheme` is for the lecturer only. `assignmentId` of an assessment is the assignment linked in the opened Kelas, or `null`.
+- `revision` is the random number last seen, or `null` when there is no scheme yet. Another one gets 409 `grading_scheme_changed`. A new component is sent with `"id": null`, and one that is not sent is deleted.
+- A component that still holds assessments gets 409 `component_in_use`, with `{ "field": "components.<component id>", "code": "in_use" }` for each one.
+- `grading_components` is written only by `saveScheme` in `#lib/server/grading-schemes.ts`, because `revision` must change with it. The same module has `readScheme(section)` for the hot path, `schemeIdOf(sectionId)` as a subquery, and the condition `isAssessmentOf(assessmentId, sectionId)`.
+- `#lib/server/score-conditions.ts` has the conditions for the `where` of a write: `isScoredIn(assessmentId, sectionId)`, `isAssignmentScored(target)` and `isAnswerGraded(target, { studentId } | { groupId })`. An override does not grade the answer of a group.
+- An empty score is a missing row, never 0 or `null`.
 
 ## Tests
 
@@ -118,7 +135,8 @@ PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   
 - Call an endpoint with `exports.default!.fetch('https://lms.example/api/...')` and read D1 through `env.DB`, both from `cloudflare:workers`.
 - `test/setup.ts` empties every binding and reapplies the migrations before each test.
 - `test/setup.ts` also exports `send`, `signIn`, `issueLink`, `createLecturer`, `count`, `everyStoredValue` and sample values such as `ORIGIN` and `SAMPLE_KEY`. A new table goes into its `TABLES`, which `everyStoredValue` reads.
-- For signed-in accounts and Kelas data, `test/setup.ts` has `createAccount`, `createRecord`, `createSampleSection` and `enroll`.
+- For signed-in accounts and Kelas data, `test/setup.ts` has `createAccount`, `createRecord`, `createSampleSection`, `createParallelSection`, `createAssessment` and `enroll`.
+- To test a race, `beforeNextBatch(step)` from `test/setup.ts` runs a step between the read and the write of the next request, and `holdBatches(n)` lets `n` writes start together.
 - Browser tests live in `e2e/*.spec.ts`. They share one D1 in `.cloudflare/state-e2e`, which is recreated on every run.
 - Call `expectAccessible(page)` from `e2e/axe.ts` for every screen and open dialog. It checks WCAG 2.2 AA in light and dark mode.
 - Below 768 px a signed-in header keeps its account controls, language and mode in a burger panel: reach them with the helpers in `e2e/header.ts`, never with `isVisible()` on the control itself.
@@ -127,7 +145,7 @@ PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   
 
 - Times are stored in UTC, and typed and shown in WIB whatever the device's time zone, through `#lib/wib-time.ts`. A deadline is typed to the minute and lasts to the end of it.
 - Every user-facing string, `aria-label` included, is a message in both languages, in `messages/{id,en}.json` or a feature file below, used as `m.key()` from `#lib/paraglide/messages.js`. Indonesian is the default.
-- Texts of a feature go in `messages/{id,en}/<feature>.json`: `materials`, `files`, `storage`, `assignments`, `groups`, `submissions` or `profile`. Every key starts with its feature name, such as `materials_empty`, because the same key in two files overwrites one of them without a warning. A new file also goes into `pathPattern` in `project.inlang/settings.json`.
+- Texts of a feature go in `messages/{id,en}/<feature>.json`: `materials`, `files`, `storage`, `assignments`, `groups`, `submissions`, `profile`, `grading`, `assessments`, `scores`, `results`, `reading` or `export`. Every key starts with its feature name, such as `materials_empty`, because the same key in two files overwrites one of them without a warning. A new file also goes into `pathPattern` in `project.inlang/settings.json`.
 - Light mode is the default and ignores the system preference. Dark mode is the `dark` class on `<html>`, managed by `#lib/theme.svelte.ts`.
 - `+layout.svelte` owns the header, the `<main>` element and the toaster. A page adds one `h1`, a `<title>` and its own width. Show a toast with `toast` from `svelte-sonner`.
 - Under `/sections/[sectionId]`, the section layout owns the `h1` and writes `<title>` only while the Kelas is loading, not found or failed. Each page there writes its own `<title>`, with the Kelas name from `label` of the `opened-section` context, and adds its menu entry to `LECTURER_MENU` or `STUDENT_MENU` in that layout.
