@@ -100,7 +100,7 @@
 {/snippet}
 
 {#snippet total({ finalScore, letterGrade, collected }: OwnScores)}
-	<div class="flex max-w-2xl items-start justify-between gap-4 border-t px-4 py-4">
+	<div class="flex items-start justify-between gap-4 border-t px-4 py-4">
 		<div>
 			<h3 class="font-semibold">{m.results_final_score()}</h3>
 			{#if finalScore === null && collected.weight > 0}
@@ -112,8 +112,8 @@
 				</p>
 			{/if}
 		</div>
-		<div class="min-w-0 text-right">
-			<p class="text-xl font-semibold tabular-nums">
+		<div class="text-right">
+			<p class="text-xl font-semibold whitespace-nowrap tabular-nums">
 				{finalScore === null ? m.results_incomplete() : numberOf(finalScore)}
 			</p>
 			{#if letterGrade !== null}
@@ -126,7 +126,7 @@
 <section aria-labelledby={id}>
 	<h2 {id} class="px-4 py-3 font-semibold">{m.scores_heading()}</h2>
 	{#if answer?.scores}
-		<table class="w-full max-w-2xl border-t" aria-labelledby={id}>
+		<table class="w-full border-t" aria-labelledby={id}>
 			<thead>
 				<tr class="text-sm text-muted-foreground">
 					<th scope="col" class="py-2 pr-2 pl-4 text-left font-medium">{m.results_component()}</th>
