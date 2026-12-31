@@ -1,0 +1,7 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"scores_heading": "Scores",
+	"scores_title": "Scores of {name} | LMS",
+	"scores_empty": "No assessments yet.",
+	"scores_scheme_link": "Grading settings"
+}

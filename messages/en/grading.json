@@ -1,0 +1,5 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"grading_heading": "Grading settings",
+	"grading_title": "Grading settings of {name} | LMS"
+}
