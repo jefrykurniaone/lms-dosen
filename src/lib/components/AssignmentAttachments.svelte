@@ -8,7 +8,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { FileView } from '#lib/server/file-store.ts';
 
-	type Slot = { file: FileView | null; isUploading: boolean; hasProblem: boolean };
+	type Slot = { id: number; file: FileView | null; isUploading: boolean; hasProblem: boolean };
 	type Props = {
 		id: string;
 		sectionId: string;
@@ -66,7 +66,7 @@
 			</Button>
 		</div>
 	{/each}
-	{#each shownSlots as slot, index (index)}
+	{#each shownSlots as slot, index (slot.id)}
 		<FileUpload
 			id="{id}-attachment-{index}"
 			{sectionId}

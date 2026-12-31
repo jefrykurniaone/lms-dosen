@@ -7,10 +7,20 @@
 	type Props = { sectionId: string; items: SubmissionItem[] };
 
 	let { sectionId, items }: Readonly<Props> = $props();
+
+	function identityOf(item: SubmissionItem): string {
+		return 'file' in item ? item.file.id : item.url;
+	}
+
+	function keyOf(item: SubmissionItem, index: number): string {
+		const identity = identityOf(item);
+		const isRepeat = items.findIndex((other) => identityOf(other) === identity) < index;
+		return isRepeat ? `${identity} ${index}` : identity;
+	}
 </script>
 
 <ul class="flex w-full min-w-0 flex-col gap-3">
-	{#each items as item, index (index)}
+	{#each items as item, index (keyOf(item, index))}
 		<li>
 			{#if 'file' in item}
 				<FileLink {sectionId} file={item.file} />

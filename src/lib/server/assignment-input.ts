@@ -53,8 +53,8 @@ function dueAtProblem(value: unknown): string | null {
 function attachmentsProblem(value: unknown): string | null {
 	if (!Array.isArray(value)) return INVALID;
 	if (value.length > ATTACHMENTS_PER_ASSIGNMENT) return 'too_many';
-	const areIds = value.every((id) => typeof id === 'string' && id !== '');
-	return areIds && new Set(value).size === value.length ? null : INVALID;
+	const isIdList = value.every((id) => typeof id === 'string' && id !== '');
+	return isIdList && new Set(value).size === value.length ? null : INVALID;
 }
 
 const PROBLEMS: Record<Field, (value: unknown) => string | null> = {
