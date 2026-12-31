@@ -32,11 +32,13 @@
 		['group', () => m.assignments_kind_group()]
 	];
 	const FIELDS: Field[] = ['title', 'instructions', 'kind', 'dueAt', 'attachmentFileIds'];
+	const KIND_REFUSALS = new Set(['assignment_has_submissions', 'assignment_scored']);
 	const MESSAGES: Record<string, () => string> = {
 		'title.required': () => m.assignments_title_required(),
 		'title.too_long': () => m.assignments_title_too_long(),
 		'instructions.too_long': () => m.assignments_instructions_too_long(),
 		'kind.assignment_has_submissions': () => m.assignments_kind_locked(),
+		'kind.assignment_scored': () => m.assignments_kind_scored(),
 		'dueAt.required': () => m.assignments_due_required(),
 		'dueAt.invalid': () => m.assignments_due_invalid(),
 		'dueAt.not_future': () => m.assignments_due_past(),
@@ -120,7 +122,7 @@
 		const code = failureCode(error);
 		const fields = error instanceof ApiRequestError ? error.fields : [];
 		problems = Object.fromEntries(fields.map((refused) => [refused.field, refused.code]));
-		if (code === 'assignment_has_submissions') problems = { kind: code };
+		if (KIND_REFUSALS.has(code)) problems = { kind: code };
 		if (!FIELDS.some((field) => problems[field])) {
 			failure = (MESSAGES[code] ?? m.failure_unexpected)();
 			return;

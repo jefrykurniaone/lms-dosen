@@ -4,6 +4,8 @@
 	import { apiRequest } from '#lib/api-client.ts';
 	import type { Confirmation } from '#lib/components/LecturerAssignment.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { formatHundredths } from '#lib/scoring/score-text.ts';
 	import type { GroupMember, GroupRoster, GroupView } from '#lib/server/assignment-groups.ts';
 
 	type Props = {
@@ -47,6 +49,7 @@
 		roster.groups.find((group) => group.members.some((member) => member.id === studentId))?.id ??
 		'';
 	const topOf = (element: Element) => element.getBoundingClientRect().top;
+	const scoreText = (value: number) => formatHundredths(value, getLocale());
 
 	function isUnsent(studentId: string): boolean {
 		const draft = drafts[studentId];
@@ -123,19 +126,31 @@
 		return m.groups_remove_question({ name, group: groupOf(from)?.name ?? '' });
 	}
 
-	function moveWarning(name: string, from: string, to: string): string {
+	function scoreWarning(studentId: string, from: string, to: string): string {
+		const before = groupOf(from)?.score ?? null;
+		const after = groupOf(to)?.score ?? null;
+		if (before === null && after === null) return '';
+		const own = roster.ownScores[studentId];
+		if (own !== undefined) return m.groups_move_score_stays({ score: scoreText(own) });
+		if (before === after) return '';
+		if (after === null) return m.groups_move_score_empties();
+		if (before === null) return m.groups_move_score_gets({ score: scoreText(after) });
+		return m.groups_move_score_changes({ before: scoreText(before), after: scoreText(after) });
+	}
+
+	function moveWarning({ id: studentId, name }: GroupMember, from: string, to: string): string {
 		const source = groupOf(from);
 		const target = groupOf(to);
 		const kept = source?.hasSubmission && m.groups_move_keeps({ name, group: source.name });
 		const joined = target?.hasSubmission && m.groups_move_joins({ name, group: target.name });
-		return [kept, joined].filter(Boolean).join(' ');
+		return [kept, joined, scoreWarning(studentId, from, to)].filter(Boolean).join(' ');
 	}
 
 	function askToMove(student: GroupMember, from: string, to: string) {
 		isAskingToMove = true;
 		ask({
 			title: moveTitle(student.name, from, to),
-			warning: moveWarning(student.name, from, to),
+			warning: moveWarning(student, from, to),
 			action: to ? m.groups_move_confirm() : m.groups_remove_confirm(),
 			returnTo: [selectId(student.id)],
 			run: () => {
@@ -152,9 +167,7 @@
 	function commit(student: GroupMember, to: string) {
 		const from = groupIdOf(student.id);
 		if (isRedrawing || isAskingToMove || to === (sent[student.id] ?? from)) return;
-		if (groupOf(from)?.hasSubmission || groupOf(to)?.hasSubmission) {
-			return askToMove(student, from, to);
-		}
+		if (moveWarning(student, from, to)) return askToMove(student, from, to);
 		place(student, to);
 	}
 
@@ -239,7 +252,9 @@
 				</h4>
 				{@render actions(group)}
 			</div>
-			{#if group.hasSubmission}
+			{#if group.hasScore}
+				<p class="text-muted-foreground">{m.groups_has_score()}</p>
+			{:else if group.hasSubmission}
 				<p class="text-muted-foreground">{m.groups_has_submission()}</p>
 			{/if}
 			{@render students(group.members, group.id)}
