@@ -13,9 +13,10 @@
 		failureOf: (error: unknown) => string;
 		reload: (hold: () => () => void) => Promise<void>;
 		actions: Snippet<[GroupView]>;
+		headingId: (groupId: string) => string;
 	};
 
-	let { base, roster, ask, failureOf, reload, actions }: Readonly<Props> = $props();
+	let { base, roster, ask, failureOf, reload, actions, headingId }: Readonly<Props> = $props();
 
 	const id = $props.id();
 	const UNTIL_CLOSED = { duration: Number.POSITIVE_INFINITY, id };
@@ -41,7 +42,6 @@
 
 	const selectId = (studentId: string) => `${id}-student-${studentId}`;
 	const unsavedId = (studentId: string) => `${selectId(studentId)}-unsaved`;
-	const headingId = (groupId: string) => `${id}-list-${groupId}`;
 	const groupOf = (groupId: string) => roster.groups.find((group) => group.id === groupId);
 	const groupIdOf = (studentId: string) =>
 		roster.groups.find((group) => group.members.some((member) => member.id === studentId))?.id ??

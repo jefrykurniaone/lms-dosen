@@ -36,7 +36,7 @@
 	let hasFailed = $state(false);
 	let newName = $state('');
 	let nameProblem = $state('');
-	let added = $state('');
+	let outcome = $state('');
 	let copySummary = $state('');
 	let section = $state<HTMLElement>();
 	let content = $state<HTMLElement>();
@@ -112,18 +112,32 @@
 		if (isAdding) return;
 		isAdding = true;
 		nameProblem = '';
-		added = '';
+		outcome = '';
 		try {
 			const options = { method: 'POST', body: { name: newName } } as const;
 			const { group } = await apiRequest<{ group: GroupView }>(`${base}/groups`, options);
 			await load();
-			added = m.groups_added({ name: group.name });
+			outcome = m.groups_added({ name: group.name });
 		} catch (error) {
 			nameProblem = failureOf(error);
 			document.getElementById(`${id}-new-name`)?.focus();
 		} finally {
 			isAdding = false;
 		}
+	}
+
+	function report(sentence: string) {
+		if (outcome) outcome = sentence;
+		toast.success(sentence);
+	}
+
+	const listHeadingId = (groupId: string) => `${id}-list-${groupId}`;
+
+	function headingsAfterDelete(groupId: string): string[] {
+		const groups = roster?.groups ?? [];
+		const index = groups.findIndex((group) => group.id === groupId);
+		const beside = [groups[index + 1], groups[index - 1]].flatMap((group) => group?.id ?? []);
+		return [...beside, ''].map(listHeadingId);
 	}
 
 	function askToRename({ id: groupId, name }: GroupView) {
@@ -136,8 +150,7 @@
 			run: async (typed: string) => {
 				const options = { method: 'PATCH', body: { name: typed } } as const;
 				await apiRequest(`${base}/groups/${groupId}`, options);
-				added = '';
-				toast.success(m.groups_renamed({ name: typed.trim() }));
+				report(m.groups_renamed({ name: typed.trim() }));
 				await load();
 			}
 		});
@@ -149,12 +162,11 @@
 			warning: m.groups_delete_warning(),
 			action: m.action_delete(),
 			isDestructive: true,
-			returnTo: [`${id}-delete-${groupId}`, `${id}-heading`],
+			returnTo: [`${id}-delete-${groupId}`, ...headingsAfterDelete(groupId)],
 			cancel: load,
 			run: async () => {
 				await apiRequest(`${base}/groups/${groupId}`, { method: 'DELETE' });
-				added = '';
-				toast.success(m.groups_deleted({ name }));
+				report(m.groups_deleted({ name }));
 				await load();
 			}
 		});
@@ -221,7 +233,7 @@
 				<p id="{id}-new-name-problem" role="alert" class="text-destructive empty:hidden">
 					{nameProblem}
 				</p>
-				<p role="status" class="empty:-mt-2">{added}</p>
+				<p role="status" class="empty:-mt-2">{outcome}</p>
 			</form>
 			<GroupCopyDialog
 				{sectionId}
@@ -232,7 +244,15 @@
 				oncopied={showCopied}
 			/>
 			<p role="status" class="empty:hidden">{copySummary}</p>
-			<GroupStudentList {base} {roster} {ask} {failureOf} reload={load} {actions} />
+			<GroupStudentList
+				{base}
+				{roster}
+				{ask}
+				{failureOf}
+				reload={load}
+				{actions}
+				headingId={listHeadingId}
+			/>
 		</div>
 	{:else if !hasFailed}
 		<p role="status" class="text-muted-foreground">{m.session_loading()}</p>
