@@ -8,6 +8,7 @@
 	import LecturerShell from '#lib/components/LecturerShell.svelte';
 	import StudentShell from '#lib/components/StudentShell.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
+	import { displayName } from '#lib/display-name.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { SectionView } from '#lib/server/access.ts';
 
@@ -134,6 +135,10 @@
 			</dd>
 			<dt class="text-muted-foreground">{m.section_name_short()}</dt>
 			<dd class="wrap-anywhere">{opened.section.name}</dd>
+			{#if session.user?.role === 'student'}
+				<dt class="text-muted-foreground">{m.profile_lecturer_label()}</dt>
+				<dd class="wrap-anywhere">{displayName(opened.section.lecturer)}</dd>
+			{/if}
 		</dl>
 	{/if}
 {/snippet}

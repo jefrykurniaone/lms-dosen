@@ -9,6 +9,7 @@ const SIGN_OUT_API = '**/api/auth/sign-out';
 const SECTIONS_API = '**/api/sections';
 const NAME = 'Dosen Contoh';
 const LONG_NAME = `Mahasiswa Contoh Dengan Nama Karangan Yang Panjang ${'Sekali'.repeat(12)}`;
+const PROFILE = 'Profil';
 const CHANGE_PASSWORD = 'Ganti password';
 const SIGN_OUT = 'Keluar';
 const SIGN_OUT_FAILED = 'Gagal keluar. Coba lagi.';
@@ -89,7 +90,9 @@ test.describe('on a phone', () => {
 		page
 	}) => {
 		await showHome(page);
-		const order = [NAME, CHANGE_PASSWORD, 'English', 'Pakai mode gelap', SIGN_OUT].join('.*');
+		const order = [NAME, PROFILE, CHANGE_PASSWORD, 'English', 'Pakai mode gelap', SIGN_OUT].join(
+			'.*'
+		);
 		for (const size of [PHONE, NARROW]) {
 			await page.setViewportSize(size);
 			await expect(headerToggle(page)).toHaveAttribute('aria-expanded', 'false');
@@ -100,7 +103,7 @@ test.describe('on a phone', () => {
 			const heights = await panel
 				.locator('a, button')
 				.evaluateAll((all) => all.map((control) => control.getBoundingClientRect().height));
-			expect(heights).toHaveLength(5);
+			expect(heights).toHaveLength(6);
 			expect(Math.min(...heights)).toBeGreaterThanOrEqual(MINIMUM_TOUCH_PX);
 			await expectAccessible(page);
 			await closeHeader(page);
@@ -116,6 +119,7 @@ test.describe('on a phone', () => {
 		const close = panel.getByRole('button', { name: 'Tutup' });
 		await expect(close).toBeFocused();
 		for (const next of [
+			panel.getByRole('link', { name: PROFILE }),
 			panel.getByRole('link', { name: CHANGE_PASSWORD }),
 			panel.getByRole('button', { name: 'English' }),
 			panel.getByRole('button', { name: 'Pakai mode gelap' }),
@@ -180,7 +184,9 @@ test.describe('on a phone', () => {
 		await mockSession(page, { role: 'student', mustChangePassword: true });
 		await page.goto('/');
 		await expect(page).toHaveURL(/\/password$/);
-		await (await openHeader(page)).getByRole('button', { name: SIGN_OUT }).click();
+		const panel = await openHeader(page);
+		await expect(panel.getByRole('link', { name: PROFILE })).toHaveCount(0);
+		await panel.getByRole('button', { name: SIGN_OUT }).click();
 		await expectSignedOut(page);
 	});
 
@@ -278,6 +284,7 @@ test.describe('on a wide screen', () => {
 		await showHome(page);
 		const banner = page.getByRole('banner');
 		await expect(banner).toContainText(NAME);
+		await expect(banner.getByRole('link', { name: PROFILE })).toBeVisible();
 		await expect(banner.getByRole('link', { name: CHANGE_PASSWORD })).toBeVisible();
 		await expect(banner.getByRole('button')).toHaveText(['Keluar', 'English', '']);
 		await expect(headerToggle(page)).toHaveCount(0);
