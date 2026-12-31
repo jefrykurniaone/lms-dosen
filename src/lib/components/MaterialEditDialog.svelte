@@ -36,6 +36,7 @@
 	let isUploading = $state(false);
 	let hasProblem = $state(false);
 	let hasSubmitted = $state(false);
+	let isHeld = $state(false);
 	let isGone = false;
 	let failure = $state('');
 	let title = $derived(material.title);
@@ -45,6 +46,7 @@
 	const titleError = $derived(
 		hasSubmitted && title.trim() === '' ? m.materials_name_required() : ''
 	);
+	const notice = $derived(isHeld ? m.files_save_held() : failure);
 
 	function discard() {
 		if (file && !isPending) void discardUpload(sectionId, file.id);
@@ -94,6 +96,7 @@
 		if (isPending) return;
 		hasSubmitted = true;
 		failure = '';
+		isHeld = hasProblem;
 		if (isUploading || hasProblem) return document.getElementById(`${id}-file`)?.focus();
 		if (title.trim() === '') return document.getElementById(`${id}-title`)?.focus();
 		void save();
@@ -133,11 +136,17 @@
 			error={fileError}
 			bind:file
 			bind:isUploading
-			bind:hasProblem
+			bind:hasProblem={
+				() => hasProblem,
+				(value) => {
+					hasProblem = value;
+					if (!value) isHeld = false;
+				}
+			}
 		/>
 		<div role="alert" class="empty:hidden">
-			{#if failure}
-				<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{failure}</p>
+			{#if notice}
+				<p class="rounded-md border border-destructive px-3 py-2 text-destructive">{notice}</p>
 			{/if}
 		</div>
 		<div class="flex flex-wrap justify-end gap-2">

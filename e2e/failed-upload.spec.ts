@@ -7,7 +7,10 @@ const INTERRUPTED = 'Unggahan terputus. Periksa internet Anda, lalu coba lagi.';
 const UNSUPPORTED = /Jenis file ini tidak bisa diunggah/;
 const NOT_SAVED =
 	'File ini tidak ikut tersimpan. Coba lagi, pilih file lain, atau hapus pilihannya.';
+const REFUSED_NOT_SAVED = 'File ini tidak ikut tersimpan. Pilih file lain, atau hapus pilihannya.';
 const DESCRIBED_AS_NOT_SAVED = /File ini tidak ikut tersimpan\./;
+const HELD = 'Belum disimpan. Selesaikan dulu unggahan yang bermasalah di atas.';
+const NARROWEST_WIDTH = 320;
 const CHOOSE = /^(Pilih|Ganti) file$/;
 const OLD_TITLE = 'Pengantar';
 const NEW_TITLE = 'Pengantar baru';
@@ -74,26 +77,34 @@ async function chooseRefused(page: Page, picker: Locator) {
 	await expect(picker.getByRole('alert')).toHaveText(UNSUPPORTED);
 }
 
+function held(page: Page): Locator {
+	return page.getByRole('alert').filter({ hasText: HELD });
+}
+
 async function retry(picker: Locator) {
 	await picker.getByRole('button', { name: 'Coba lagi' }).click();
 	await expect(picker.getByRole('button', { name: 'Ganti file' })).toBeVisible();
 	await expect(picker.getByText(NOT_SAVED)).toHaveCount(0);
+	await expect(held(picker.page())).toHaveCount(0);
 }
 
 async function remove(picker: Locator) {
 	await picker.getByRole('button', { name: 'Hapus file' }).click();
 	await expect(picker.getByRole('button', { name: 'Pilih file' })).toBeFocused();
 	await expect(picker.getByText(NOT_SAVED)).toHaveCount(0);
+	await expect(picker.getByText(REFUSED_NOT_SAVED)).toHaveCount(0);
 	await expect(picker.getByRole('alert')).toHaveCount(0);
 	await expect(picker.getByRole('button', { name: 'Coba lagi' })).toHaveCount(0);
 	await expect(picker.getByRole('button', { name: 'Hapus file' })).toHaveCount(0);
 }
 
-async function expectHeld(picker: Locator, save: Locator) {
+async function expectHeld(picker: Locator, save: Locator, explanation = NOT_SAVED) {
 	const chooser = picker.getByRole('button', { name: 'Pilih file' });
-	await expect(picker.getByText(NOT_SAVED)).toBeVisible();
+	await expect(picker.getByText(explanation)).toBeVisible();
 	await expect(chooser).toHaveAccessibleDescription(DESCRIBED_AS_NOT_SAVED);
+	await expect(held(picker.page())).toHaveCount(0);
 	await save.click();
+	await expect(held(picker.page())).toBeVisible();
 	await expect(chooser).toBeFocused();
 }
 
@@ -142,6 +153,7 @@ test('removing a failed replacement saves the title alone', async ({ page }) => 
 	await chooseBroken(page, picker, NEW_FILE);
 	await expectHeld(picker, save);
 	await remove(picker);
+	await expect(held(page)).toHaveCount(0);
 	await save.click();
 
 	await expect(dialog).toHaveCount(0);
@@ -156,11 +168,14 @@ test('a replacement the browser refuses holds the save until another is chosen',
 	const patches = sent(page, 'PATCH');
 
 	await chooseRefused(page, picker);
-	await expectHeld(picker, save);
+	await expectHeld(picker, save, REFUSED_NOT_SAVED);
 	await expect(picker.getByRole('button', { name: 'Coba lagi' })).toHaveCount(0);
 	await expectAccessible(page);
+	await page.setViewportSize({ width: NARROWEST_WIDTH, height: page.viewportSize()!.height });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(NARROWEST_WIDTH);
 	await chooseStored(page, picker, NEW_FILE);
-	await expect(picker.getByText(NOT_SAVED)).toHaveCount(0);
+	await expect(picker.getByText(REFUSED_NOT_SAVED)).toHaveCount(0);
+	await expect(held(page)).toHaveCount(0);
 	await save.click();
 
 	await expect(dialog).toHaveCount(0);
@@ -232,10 +247,12 @@ test('removing a failed or refused attachment saves the rest', async ({ page }) 
 	await chooseBroken(page, slot(page, 2), NEW_FILE);
 	await expectHeld(slot(page, 2), saveButton(page));
 	await remove(slot(page, 2));
+	await expect(held(page)).toHaveCount(0);
 	await chooseRefused(page, slot(page, 2));
-	await expectHeld(slot(page, 2), saveButton(page));
+	await expectHeld(slot(page, 2), saveButton(page), REFUSED_NOT_SAVED);
 	await expectAccessible(page);
 	await remove(slot(page, 2));
+	await expect(held(page)).toHaveCount(0);
 	await saveButton(page).click();
 
 	await expectSaved(page, NEW_ASSIGNMENT, [OLD_FILE]);
@@ -253,8 +270,10 @@ test('focus goes to the first upload with a problem, and each one stays', async 
 
 	await saveButton(page).click();
 	await expect(chooser(1)).toBeFocused();
+	await expect(held(page)).toBeVisible();
 	await remove(slot(page, 2));
-	await expect(slot(page, 3).getByText(NOT_SAVED)).toBeVisible();
+	await expect(slot(page, 3).getByText(REFUSED_NOT_SAVED)).toBeVisible();
+	await expect(held(page)).toBeVisible();
 	await saveButton(page).click();
 	await expect(chooser(1)).toBeFocused();
 	await remove(slot(page, 1));
@@ -262,6 +281,7 @@ test('focus goes to the first upload with a problem, and each one stays', async 
 	await expect(chooser(3)).toBeFocused();
 	await slot(page, 3).getByRole('button', { name: 'Hapus file' }).click();
 	await expect(slot(page, 3)).toHaveCount(0);
+	await expect(held(page)).toHaveCount(0);
 	await saveButton(page).click();
 
 	await expectSaved(page, ASSIGNMENT, []);

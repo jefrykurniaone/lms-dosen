@@ -11,6 +11,8 @@
 	"files_remove": "Remove file",
 	"files_removed": "File removed.",
 	"files_not_saved": "This file will not be saved. Try again, choose another file, or remove your choice.",
+	"files_not_saved_refused": "This file will not be saved. Choose another file, or remove your choice.",
+	"files_save_held": "Not saved yet. First fix the upload with a problem above.",
 	"files_details": "{format}, {size}",
 	"files_download": "Download",
 	"files_download_named": "Download {name}",
