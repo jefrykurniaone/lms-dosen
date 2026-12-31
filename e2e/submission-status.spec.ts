@@ -255,3 +255,13 @@ test('a reload never sends back a student who was moved elsewhere', async ({ pag
 
 	expect(sent).toEqual([]);
 });
+
+test('a link handed in twice is listed twice', async ({ page, browser }) => {
+	const { address, api, learners } = await openClass(page, browser, 'individual', 1);
+	const [sender] = learners as [Learner];
+	await handIn(sender, api, [{ url: LINK }, { url: LINK }]);
+
+	await page.goto(address);
+
+	await expect(rowOf(page, sender.name).getByRole('link', { name: LINK })).toHaveCount(2);
+});
