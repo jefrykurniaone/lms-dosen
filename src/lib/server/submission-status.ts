@@ -6,7 +6,7 @@ import {
 	type AssignmentTarget,
 	type GroupMember
 } from '#lib/server/assignment-groups.ts';
-import { findAssignment } from '#lib/server/assignments.ts';
+import { findAssignment, hasScores } from '#lib/server/assignments.ts';
 import { files, submissionItems, submissions } from '#lib/server/db/coursework-schema.ts';
 import { getDb } from '#lib/server/db/client.ts';
 import { assessmentLinks, groupScores, scores } from '#lib/server/db/grading-schema.ts';
@@ -35,6 +35,8 @@ export type StatusList = {
 	submissions: StatusRow[];
 	ungroupedStudents: GroupMember[];
 	submissionCount: number;
+	removedSubmissionCount: number;
+	isScored: boolean;
 };
 
 type Answer = {
@@ -141,15 +143,19 @@ export async function listSubmissionStatus(
 	assignmentId: string
 ): Promise<StatusList> {
 	const assignment = await findAssignment(section.id, assignmentId);
-	const answers = await answersByOwner({ sectionId: section.id, assignmentId });
+	const target = { sectionId: section.id, assignmentId };
+	const answers = await answersByOwner(target);
 	const { owners, ungroupedStudents } =
 		assignment.kind === GROUP_KIND
 			? await groupOwners(section.id, assignmentId)
 			: await studentOwners(section);
 	const dueAt = new Date(assignment.dueAt);
+	const listedCount = owners.filter(({ id }) => answers.has(id)).length;
 	return {
 		submissions: owners.map((owner) => rowOf(owner, answers.get(owner.id), dueAt)),
 		ungroupedStudents,
-		submissionCount: answers.size
+		submissionCount: answers.size,
+		removedSubmissionCount: answers.size - listedCount,
+		isScored: await hasScores(target)
 	};
 }

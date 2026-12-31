@@ -17,6 +17,7 @@ import {
 	releaseFiles,
 	type FileView
 } from '#lib/server/file-store.ts';
+import { isAssignmentScored } from '#lib/server/score-conditions.ts';
 
 export type AssignmentSummary = {
 	id: string;
@@ -46,12 +47,28 @@ function assignmentNotFound(): ApiError {
 	});
 }
 
+export function assignmentScored(): ApiError {
+	return new ApiError({
+		status: HTTP_STATUS.CONFLICT,
+		code: 'assignment_scored',
+		message: 'The assignment already has a score in this section'
+	});
+}
+
 function attachmentUnavailable(): ApiError {
 	return validationFailed([{ field: 'attachmentFileIds', code: 'unavailable' }]);
 }
 
 function isTarget({ sectionId, assignmentId }: Target): SQL | undefined {
 	return and(eq(assignments.id, assignmentId), eq(assignments.sectionId, sectionId));
+}
+
+export async function hasScores(target: Target): Promise<boolean> {
+	const [row] = await getDb()
+		.select({ isScored: isAssignmentScored(target).mapWith(Boolean) })
+		.from(assignments)
+		.where(isTarget(target));
+	return row?.isScored === true;
 }
 
 function summaryOf<Row extends { dueAt: Date; closedAt: Date | null }>(row: Row) {
@@ -146,13 +163,13 @@ export async function createAssignment(
 	return findAssignment(sectionId, id);
 }
 
-function keepsSubmissionsValid(kind: AssignmentKind | undefined): SQL | undefined {
+function keepsAnswersValid(target: Target, kind: AssignmentKind | undefined): SQL | undefined {
 	if (!kind) return undefined;
 	const answered = getDb()
 		.select({ found: sql`1` })
 		.from(submissions)
 		.where(eq(submissions.assignmentId, assignments.id));
-	return sql`(${assignments.kind} = ${kind} or not exists ${answered})`;
+	return sql`(${assignments.kind} = ${kind} or (not exists ${answered} and not ${isAssignmentScored(target)}))`;
 }
 
 function areAllUsable(
@@ -197,7 +214,7 @@ async function writeWithAttachments(
 	const { attachments } = await findAssignment(sectionId, assignmentId);
 	const condition = and(
 		isTarget(target),
-		keepsSubmissionsValid(change.kind),
+		keepsAnswersValid(target, change.kind),
 		areAllUsable(fileIds, attachments, uploaderId)
 	);
 	const isWritten = hasAssignment(condition);
@@ -218,20 +235,21 @@ async function writeWithAttachments(
 }
 
 async function writeFields(target: Target, change: AssignmentChange): Promise<boolean> {
-	const condition = and(isTarget(target), keepsSubmissionsValid(change.kind));
+	const condition = and(isTarget(target), keepsAnswersValid(target, change.kind));
 	const [updated] = await getDb().batch([updateWhere(change, condition)]);
 	return updated.length > 0;
 }
 
 async function refusalOf(target: Target, { kind }: AssignmentChange): Promise<ApiError> {
 	const current = await findAssignment(target.sectionId, target.assignmentId);
+	if (kind === undefined || kind === current.kind) return attachmentUnavailable();
+	if (await hasScores(target)) return assignmentScored();
 	const answered = await getDb()
 		.select({ id: submissions.id })
 		.from(submissions)
 		.where(eq(submissions.assignmentId, target.assignmentId))
 		.limit(1);
-	const isKindLocked = kind !== undefined && kind !== current.kind && answered.length > 0;
-	if (!isKindLocked) return attachmentUnavailable();
+	if (answered.length === 0) return attachmentUnavailable();
 	return new ApiError({
 		status: HTTP_STATUS.CONFLICT,
 		code: 'assignment_has_submissions',

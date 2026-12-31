@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, notExists, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, asc, eq, exists, not, notExists, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { ApiError, HTTP_STATUS } from '#lib/server/api-error.ts';
 import { namingOf, refuseDuplicate, type NameInput } from '#lib/server/catalog.ts';
 import {
@@ -8,7 +8,9 @@ import {
 	submissions
 } from '#lib/server/db/coursework-schema.ts';
 import { getDb } from '#lib/server/db/client.ts';
+import { assessmentLinks, groupScores, scores } from '#lib/server/db/grading-schema.ts';
 import { enrollments, users } from '#lib/server/db/schema.ts';
+import { isAnswerGraded } from '#lib/server/score-conditions.ts';
 
 export type AssignmentTarget = { sectionId: string; assignmentId: string };
 
@@ -18,10 +20,18 @@ export type GroupView = {
 	id: string;
 	name: string;
 	hasSubmission: boolean;
+	hasScore: boolean;
+	score: number | null;
 	members: GroupMember[];
 };
 
-export type GroupRoster = { groups: GroupView[]; ungroupedStudents: GroupMember[] };
+export type GroupRoster = {
+	groups: GroupView[];
+	ungroupedStudents: GroupMember[];
+	ownScores: Record<string, number>;
+};
+
+type ScoreRow = { ownerId: string; value: number };
 
 export const GROUP_KIND = 'group';
 const NAME_FIELD = 'name';
@@ -107,6 +117,30 @@ function activeStudentsOf({ sectionId, assignmentId }: AssignmentTarget) {
 		.orderBy(asc(users.username));
 }
 
+function linkedScoresOf(
+	{ sectionId, assignmentId }: AssignmentTarget,
+	table: typeof scores | typeof groupScores,
+	ownerId: typeof scores.studentId | typeof groupScores.groupId
+): Promise<ScoreRow[]> {
+	const isLink = and(
+		eq(assessmentLinks.assignmentId, assignmentId),
+		eq(assessmentLinks.sectionId, sectionId)
+	);
+	const isOfLink = and(
+		eq(table.assessmentId, assessmentLinks.assessmentId),
+		eq(table.sectionId, assessmentLinks.sectionId)
+	);
+	return getDb()
+		.select({ ownerId, value: table.value })
+		.from(assessmentLinks)
+		.innerJoin(table, isOfLink)
+		.where(isLink);
+}
+
+function valuesByOwner(rows: ScoreRow[]): Map<string, number> {
+	return new Map(rows.map(({ ownerId, value }) => [ownerId, value]));
+}
+
 export async function listGroups(target: AssignmentTarget): Promise<GroupRoster> {
 	await kindOf(target);
 	const db = getDb();
@@ -119,6 +153,8 @@ export async function listGroups(target: AssignmentTarget): Promise<GroupRoster>
 		.from(submissions)
 		.where(eq(submissions.assignmentId, target.assignmentId));
 	const students = await activeStudentsOf(target);
+	const ofGroups = valuesByOwner(await linkedScoresOf(target, groupScores, groupScores.groupId));
+	const ofStudents = valuesByOwner(await linkedScoresOf(target, scores, scores.studentId));
 	const membersOf = (wanted: string | null): GroupMember[] =>
 		students
 			.filter(({ groupId }) => groupId === wanted)
@@ -129,9 +165,17 @@ export async function listGroups(target: AssignmentTarget): Promise<GroupRoster>
 			id,
 			name,
 			hasSubmission: answered.some(({ groupId }) => groupId === id),
+			hasScore: ofGroups.has(id),
+			score: ofGroups.get(id) ?? null,
 			members: membersOf(id)
 		}));
-	return { groups, ungroupedStudents: membersOf(null) };
+	const ownScores = Object.fromEntries(
+		students.flatMap(({ id }) => {
+			const value = ofStudents.get(id);
+			return value === undefined ? [] : [[id, value]];
+		})
+	);
+	return { groups, ungroupedStudents: membersOf(null), ownScores };
 }
 
 export async function createGroup(
@@ -153,7 +197,7 @@ export async function createGroup(
 		await assertGroupedAssignment(target);
 		throw groupNotFound();
 	}
-	return { id, name, hasSubmission: false, members: [] };
+	return { id, name, hasSubmission: false, hasScore: false, score: null, members: [] };
 }
 
 export async function renameGroup(
@@ -178,10 +222,11 @@ export async function renameGroup(
 async function deletionRefusal(target: AssignmentTarget, groupId: string): Promise<ApiError> {
 	await assertGroupedAssignment(target);
 	const [group] = await getDb()
-		.select({ id: assignmentGroups.id })
+		.select({ isScored: isAnswerGraded(target, { groupId }).mapWith(Boolean) })
 		.from(assignmentGroups)
 		.where(isGroupOf(target, groupId));
 	if (!group) return groupNotFound();
+	if (group.isScored) return conflict('group_scored', 'The group already has a score');
 	return conflict('in_use', 'The group already has a submission');
 }
 
@@ -191,7 +236,8 @@ export async function deleteGroup(target: AssignmentTarget, groupId: string): Pr
 	const condition = and(
 		isGroupOf(target, groupId),
 		isGroupedAssignment(target),
-		notExists(submitted)
+		notExists(submitted),
+		not(isAnswerGraded(target, { groupId }))
 	);
 	const [deleted] = await db.batch([
 		db.delete(assignmentGroups).where(condition).returning({ id: assignmentGroups.id })

@@ -118,6 +118,8 @@ describe('the groups of an assignment', () => {
 			id: second,
 			name: 'Kelompok 2',
 			hasSubmission: false,
+			hasScore: false,
+			score: null,
 			members: [{ id: students[0]!.id, studentNumber: '90000000002', name: 'Nama 90000000002' }]
 		});
 		expect(ungroupedStudents.map(({ studentNumber }) => studentNumber)).toEqual(['90000000001']);
