@@ -21,6 +21,7 @@
 	const REFUSED_BY_STATE = new Set([
 		'submission_changed',
 		'submission_locked',
+		'submission_graded',
 		'assignment_closed',
 		'group_required'
 	]);
@@ -39,10 +40,12 @@
 
 	function explanationOf({ state, submission }: OwnSubmission): string {
 		const closed = submission ? m.submissions_closed : m.submissions_closed_empty;
+		const graded = submission ? m.submissions_graded : m.submissions_graded_empty;
 		const explanations = {
 			open: () => '',
 			late: m.submissions_still_accepted,
 			locked: m.submissions_locked,
+			graded,
 			closed,
 			ungrouped: m.submissions_group_required
 		};
@@ -136,7 +139,8 @@
 	}
 
 	async function send(items: SentItem[]) {
-		const body = { revision: current?.submission?.revision ?? null, items };
+		const revision = current?.submission?.revision ?? null;
+		const body = { revision, groupId: current?.group?.id ?? null, items };
 		try {
 			return await showSent(await apiRequest<OwnSubmission>(path, { method: 'PUT', body }));
 		} catch (error) {

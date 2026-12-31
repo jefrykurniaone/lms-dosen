@@ -16,6 +16,8 @@
 	"submissions_closed": "This assignment is closed, so the submission can no longer be replaced.",
 	"submissions_closed_empty": "This assignment is closed and nothing has been submitted.",
 	"submissions_locked": "The deadline has passed and this submission was on time, so it can no longer be replaced.",
+	"submissions_graded": "This submission has been graded, so it can no longer be changed.",
+	"submissions_graded_empty": "This assignment has been graded, so you can no longer submit.",
 	"submissions_still_accepted": "The deadline has passed. Submissions are accepted until the assignment is closed, and are marked Late.",
 	"submissions_replace": "Replace submission",
 	"submissions_choose": "Your work",
@@ -62,6 +64,7 @@
 	"submissions_filter_result": "{label}: showing {shown} of {total} rows.",
 	"submissions_row_submitted": "Submitted",
 	"submissions_row_missing": "Not submitted",
+	"submissions_row_changed_after_grading": "Replaced after grading",
 	"submissions_row_sender": "Sent by {name}",
 	"submissions_row_members": "Members: {names}",
 	"submissions_row_no_members": "No active member."

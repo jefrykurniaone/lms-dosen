@@ -154,6 +154,9 @@
 		<p class={['font-medium', row.status === 'late' && 'text-destructive']}>
 			{STATUS_TEXTS[row.status]()}
 		</p>
+		{#if row.isChangedAfterGrading}
+			<p class="font-medium text-destructive">{m.submissions_row_changed_after_grading()}</p>
+		{/if}
 		{@render facts(row)}
 	</article>
 {/snippet}
