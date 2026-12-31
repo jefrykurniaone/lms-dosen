@@ -99,6 +99,8 @@ describe('POST /api/auth/sign-in/username', () => {
 				id: expect.any(String) as string,
 				username: SAMPLE_USERNAME,
 				name: SAMPLE_NAME,
+				titlePrefix: null,
+				titleSuffix: null,
 				role: 'lecturer',
 				mustChangePassword: false
 			}
