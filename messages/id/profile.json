@@ -1,0 +1,16 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"profile_heading": "Profil",
+	"profile_title": "Profil | LMS",
+	"profile_name_label": "Nama",
+	"profile_username_label": "Username",
+	"profile_identity_fixed": "Nama dan username tidak bisa diubah di sini.",
+	"profile_prefix_label": "Gelar depan (opsional)",
+	"profile_prefix_example": "Contoh: Dr.",
+	"profile_suffix_label": "Gelar belakang (opsional)",
+	"profile_suffix_example": "Contoh: M.Hum.",
+	"profile_too_long": "Gelar paling panjang {maximum} huruf.",
+	"profile_preview_label": "Pratinjau nama lengkap",
+	"profile_saved": "Profil disimpan.",
+	"profile_lecturer_label": "Dosen"
+}

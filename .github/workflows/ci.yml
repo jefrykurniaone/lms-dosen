@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
-    name: Verify
+  code-checks:
+    name: Code checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -36,10 +36,6 @@ jobs:
       - run: npm run build
       - run: npm run build:backup
 
-      - name: Install the browser
-        run: node_modules/.bin/playwright install --with-deps chromium
-      - run: npm run test:e2e
-
       - name: Look for the SonarCloud token
         id: sonar
         env:
@@ -59,10 +55,51 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
+  browser-tests:
+    name: Browser tests (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [phone, desktop]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Install the browser
+        run: node_modules/.bin/playwright install --with-deps chromium
+      - run: npm run test:e2e -- --project=${{ matrix.project }}
+
+  verify:
+    name: Verify
+    needs: [code-checks, browser-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the code checks and the browser tests to have succeeded
+        env:
+          CODE_CHECKS_RESULT: ${{ needs.code-checks.result }}
+          BROWSER_TESTS_RESULT: ${{ needs.browser-tests.result }}
+        run: |
+          if [ "$CODE_CHECKS_RESULT" != success ] || [ "$BROWSER_TESTS_RESULT" != success ]; then
+            echo "::error title=Verify failed::Code checks: $CODE_CHECKS_RESULT. Browser tests: $BROWSER_TESTS_RESULT."
+            exit 1
+          fi
+
   webkit:
     name: Phone in WebKit
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

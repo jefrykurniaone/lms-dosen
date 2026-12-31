@@ -2,6 +2,8 @@
 
 The free plan stops a request that uses too much CPU time (Error 1102). Before more features are built, sign-in and session check are measured on the real Cloudflare servers.
 
+File upload and download have a rule of their own, in [File upload and download](#file-upload-and-download). Everything before that section is about sign-in and session check.
+
 ## Threshold
 
 Each of the two operations is sent 500 times. It passes only when all of these hold:
@@ -116,3 +118,124 @@ The windows were 08:35 to 09:01 and 09:05 to 09:31 UTC. No recorded invocation e
 After seeing these figures, the owner accepted the p99 of the recorded requests as passing the gate. The CPU time of the 12 unrecorded requests is unknown. The limit stayed at 8 ms, and the rule in the script did not change.
 
 The lost rows were scattered over both windows and did not appear in a later query. At about 1.2% lost, the rule cannot give a verdict for any number of requests, because a p99 leaves room for 1%. Settle that before measuring again.
+
+## File upload and download
+
+A file of 25 MB passes through the Worker in both directions. `scripts/measure-files.ts` measures what that costs on the real servers. With `--megabytes` it sends smaller files instead.
+
+### Rule
+
+Set by the owner on 2026-12-30. Upload and download are judged apart, and each passes only when all of these hold:
+
+- 100 requests were sent and all got the expected answer,
+- Cloudflare stopped none of them,
+- at least **95** are recorded in the analytics, and
+- at most **2** of the recorded ones are above **8 ms** of CPU time.
+
+With fewer than 95 recorded, or with other traffic, there is no verdict, and no verdict is not a pass. The rule is in `scripts/file-cpu-verdict.ts`. No option changes it. It does not change the rule for sign-in above.
+
+**The rule of the owner is decided from files of 25 MB only**, the largest file the app accepts and the size the script sends by default. A run with `--megabytes` applies the same limits and ends with the same verdicts, but it only shows how much the size of the file matters. A `PASS` at a smaller size does not pass the gate.
+
+### Method
+
+| Operation | Request                                                  | Answer that counts                     |
+| --------- | -------------------------------------------------------- | -------------------------------------- |
+| Upload    | `POST /api/sections/{sectionId}/files` with a sample PDF | 201 with a file id and the size sent   |
+| Download  | `GET /api/sections/{sectionId}/files/{fileId}`           | 200, read to the end, of the same size |
+
+The script:
+
+1. Prints what it is about to send and how long that takes.
+2. Runs one analytics query, signs in once and reads the material list of the Kelas. A wrong token, password or Kelas, or a Worker without the material endpoint, stops it before any file is sent.
+3. Sends 100 uploads one at a time, starting them at least 3 seconds apart, in a window that starts on a 5-minute boundary. After the PDF header the bytes are random, so nothing on the way can compress them.
+4. Waits until the upload window has ended, deletes all uploaded files but one, and makes one material from that one. Neither is in a window.
+5. Downloads that file 100 times in a window of its own.
+6. Reads the analytics of both windows as for sign-in: every 30 seconds until all 100 have their row, or until 15 minutes after the end of the window. A window lasts as long as the requests in it did.
+
+One file request may take up to 5 minutes, which needs about 0.7 Mbit/s. A request that takes longer is given up on, and then there is no verdict, unless something else already fails the run.
+
+### Run it
+
+Needed:
+
+- The test environment, deployed with its file bucket and all migrations ([deploy.md](deploy.md#test-environment)).
+- A lecturer account that has a password, and a Kelas of that lecturer made for this measurement. Its id is the last part of the address of the Kelas page.
+- The analytics token described in [Run it](#run-it) above.
+- For files of 25 MB, at least 2.5 GB free in the file storage of the app, and a connection that can carry 2.5 GB in each direction.
+- No other traffic to the Worker while it runs.
+
+```bash
+read -rs MEASURE_PASSWORD && export MEASURE_PASSWORD    # the account's password
+read -rs analytics_token                                # the analytics token
+
+CLOUDFLARE_API_TOKEN="$analytics_token" CLOUDFLARE_ACCOUNT_ID=<account id> \
+  node scripts/measure-files.ts \
+  --origin https://lms-dosen-uji.<subdomain>.workers.dev \
+  --worker lms-dosen-uji \
+  --username <username> \
+  --section <Kelas id>
+
+unset MEASURE_PASSWORD analytics_token
+```
+
+| Option               | Meaning                                                                 |
+| -------------------- | ----------------------------------------------------------------------- |
+| `--megabytes <1-25>` | Size of every file, a whole number of 1,000,000 bytes. 25 when left out |
+
+The option changes the amount of data and the estimate printed at the start. The free space needed is 100 times the size, so 0.5 GB for files of 5 MB. The report names the size.
+
+At 25 MB per file and 10 Mbit/s in each direction, sending takes about 67 minutes, and the waits for the windows and the analytics add at most 27. A slower connection takes longer.
+
+**What stays behind.** One material and its file, which the script names. Remove them after the measurement, because the free 10 GB of R2 is shared by the whole account.
+
+**When a run breaks off.** The script deletes the uploads it has not used and prints the ids of those it could not delete. Stopped with Ctrl-C, or by closing the terminal, it only prints the ids. An upload that got no answer may still have stored a file that the script cannot name; the app removes it at an upload more than 24 hours later.
+
+### Read the result
+
+The script prints the size of the files. For each operation it prints the window, the requests sent, answered and given up on, the recorded ones with their p50, p99 and slowest CPU time, how many were above 8 ms, and `PASS`, `FAIL` or `NO VERDICT` with its reasons. It ends with `File CPU gate:`, which is `FAIL` when one operation failed, otherwise `NO VERDICT` when one has no verdict or was not measured. The exit code is 0 for `PASS` and 1 for everything else.
+
+| Verdict      | Reason                                        | Meaning                                                  |
+| ------------ | --------------------------------------------- | -------------------------------------------------------- |
+| `FAIL`       | requests did not get the expected answer      | Find out why first: a broken connection reads like this  |
+| `FAIL`       | invocations were stopped by Cloudflare        | The gate failed                                          |
+| `FAIL`       | invocations did not succeed                   | A recorded status other than `success`                   |
+| `FAIL`       | recorded above 8 ms                           | 3 or more, so the gate failed                            |
+| `NO VERDICT` | requests took longer than the script waits    | The connection is too slow or broke                      |
+| `NO VERDICT` | only some recorded, at least 95 are needed    | Too many rows lost. Run both again                       |
+| `NO VERDICT` | other traffic                                 | Something else called the Worker, or two calls in 1 s    |
+| `NO VERDICT` | no analytics query was answered               | Check the token, the account id and the network          |
+| `NO VERDICT` | `download not measured`, printed before these | No upload gave a file, or the material could not be made |
+
+Other traffic and an unanswered query give `NO VERDICT` whatever else is listed. Otherwise a `FAIL` reason wins over too few recorded rows. When the gate fails, the run stops and the owner decides, as for sign-in.
+
+### Results
+
+#### 2026-12-31, test environment: upload of 25 MB still failed the rule, accepted by the owner
+
+Measured again at commit 609b234, after the SQL text of these requests was built once instead of on every request. Both sizes went out in one series, 25 MB first. The order, and that only 25 MB decides, were set before any figure was known.
+
+| Size  | Operation | Answered   | Recorded | p50 of the recorded | p99 of the recorded | Recorded above 8 ms | Slowest recorded | Verdict |
+| ----- | --------- | ---------- | -------- | ------------------- | ------------------- | ------------------- | ---------------- | ------- |
+| 25 MB | Upload    | 100 of 100 | 98       | 5.10 ms             | 15.68 ms            | 5                   | 15.68 ms         | `FAIL`  |
+| 25 MB | Download  | 100 of 100 | 100      | 3.46 ms             | 5.83 ms             | 0                   | 6.00 ms          | `PASS`  |
+| 5 MB  | Upload    | 100 of 100 | 99       | 4.25 ms             | 7.34 ms             | 0                   | 7.34 ms          | `PASS`  |
+| 5 MB  | Download  | 100 of 100 | 97       | 3.21 ms             | 6.10 ms             | 0                   | 6.10 ms          | `PASS`  |
+
+The windows were 17:55 to 18:09, 18:15 to 18:24, 18:25 to 18:31 and 18:35 to 18:41 UTC on 2026-12-30. Cloudflare stopped none of the 400 requests. The CPU time of the 6 unrecorded ones is unknown.
+
+Of the uploads of 25 MB, 3 were above 10 ms. Two of the five above 8 ms were the first and the fourth recorded one, soon after the deploy. The p50 of an upload of 25 MB was 0.85 ms above that of 5 MB, less than the 1 ms that was set beforehand as the sign that size matters. Why only the larger uploads had slow ones is not settled: the size and the earlier start both differ. Sizes between 5 and 25 MB were not measured.
+
+The rule was not met: 5 of the 100 uploads of 25 MB were recorded above 8 ms, and it allows 2. After seeing these figures, the owner accepted the result and kept the file limit at 25 MB. The rule itself did not change. Cloudflare [allows a Worker to run over its limit infrequently](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) and stops one that does so consistently, so a large upload may now and then fail and have to be sent again.
+
+#### 2026-12-30, test environment: upload failed the rule, download passed
+
+Measured at commit 1b3b4ea with one lecturer account. No file was larger or smaller than 25,000,000 bytes.
+
+| Operation | Answered   | Recorded | p50 of the recorded | p99 of the recorded | Recorded above 8 ms | Slowest recorded | Verdict |
+| --------- | ---------- | -------- | ------------------- | ------------------- | ------------------- | ---------------- | ------- |
+| Upload    | 100 of 100 | 100      | 6.96 ms             | 14.44 ms            | 25                  | 27.93 ms         | `FAIL`  |
+| Download  | 100 of 100 | 100      | 4.92 ms             | 8.67 ms             | 2                   | 14.26 ms         | `PASS`  |
+
+The windows were 12:30 to 12:44 and 12:50 to 12:59 UTC. Of the uploads, 8 were above 10 ms, the limit of the free plan. Cloudflare stopped none of them, and all 100 files were stored. That is no promise that it never will.
+
+The body is handed to R2 as it arrives, and no code of the app reads it. How much of the time belongs to the size of the file, and how much to the checks and queries around it, was not measured.

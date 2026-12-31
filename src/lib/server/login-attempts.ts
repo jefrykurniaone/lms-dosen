@@ -15,6 +15,8 @@ type AttemptInput = { username: string; now: Date; check: PasswordCheck };
 const VERIFIED_USER = {
 	id: users.id,
 	name: users.name,
+	titlePrefix: users.titlePrefix,
+	titleSuffix: users.titleSuffix,
 	email: users.email,
 	emailVerified: users.emailVerified,
 	image: users.image,

@@ -11,12 +11,18 @@ import {
 } from '#lib/server/setup-links.ts';
 
 export type TestAccount = { id: string; cookie: string };
+export type SampleFile = {
+	name?: string;
+	content?: string | Uint8Array<ArrayBuffer> | ReadableStream;
+};
+export type Row = Record<string, string | number | null>;
 
 export const ORIGIN = 'https://lms.example';
 export const SAMPLE_USERNAME = 'dosen.contoh';
 export const SAMPLE_NAME = 'Dosen Contoh';
 export const SAMPLE_KEY = 'a'.repeat(64);
 export const OTHER_KEY = 'b'.repeat(64);
+export const SAMPLE_PDF = '%PDF-1.7 isi contoh';
 
 const TABLES = [
 	'users',
@@ -29,7 +35,16 @@ const TABLES = [
 	'terms',
 	'sections',
 	'enrollments',
-	'student_import_batches'
+	'student_import_batches',
+	'files',
+	'file_upload_counts',
+	'materials',
+	'assignments',
+	'assignment_attachments',
+	'assignment_groups',
+	'assignment_group_members',
+	'submissions',
+	'submission_items'
 ];
 
 beforeAll(async () => {
@@ -133,6 +148,53 @@ export async function createSampleSection(lecturer: TestAccount, name = '1A'): P
 	);
 	const termId = await sampleTerm(lecturer);
 	return createRecord('sections', { courseId, programId, termId, name }, lecturer);
+}
+
+export async function insertRow(table: string, row: Row): Promise<void> {
+	const columns = Object.keys(row);
+	const places = columns.map(() => '?').join(', ');
+	await env.DB.prepare(`insert into ${table} (${columns.join(', ')}) values (${places})`)
+		.bind(...Object.values(row))
+		.run();
+}
+
+export async function createFileRow(uploader: TestAccount, change: Row = {}): Promise<string> {
+	const id = crypto.randomUUID();
+	await insertRow('files', {
+		id,
+		name: 'contoh.pdf',
+		format: 'pdf',
+		size_bytes: SAMPLE_PDF.length,
+		state: 'stored',
+		uploaded_by: uploader.id,
+		created_at: Date.now(),
+		...change
+	});
+	return id;
+}
+
+export function uploadFile(
+	{ cookie }: TestAccount,
+	sectionId: string,
+	{ name = 'contoh.pdf', content = SAMPLE_PDF }: SampleFile = {}
+): Promise<Response> {
+	const query = new URLSearchParams({ name }).toString();
+	return exports.default!.fetch(`${ORIGIN}/api/sections/${sectionId}/files?${query}`, {
+		method: 'POST',
+		headers: { cookie, origin: ORIGIN, 'content-type': 'application/octet-stream' },
+		body: content
+	});
+}
+
+export async function createSampleFile(
+	uploader: TestAccount,
+	sectionId: string,
+	sample?: SampleFile
+): Promise<string> {
+	const { file } = await (
+		await uploadFile(uploader, sectionId, sample)
+	).json<{ file: { id: string } }>();
+	return file.id;
 }
 
 export async function count(table: string): Promise<number | null> {

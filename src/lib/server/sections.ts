@@ -64,6 +64,10 @@ async function findParts({ courseId, programId, termId }: SectionInput): Promise
 	return { course: { id: course.id, name: course.name }, program, term };
 }
 
+function namedLecturer({ name, titlePrefix, titleSuffix }: SessionUser): SectionView['lecturer'] {
+	return { name, titlePrefix, titleSuffix };
+}
+
 export async function createSection(
 	lecturer: SessionUser,
 	input: SectionInput
@@ -81,7 +85,7 @@ export async function createSection(
 		if (violationOf(error) === 'foreign_key') await findParts(input);
 		throw error;
 	}
-	return { id: row.id, name, ...parts };
+	return { id: row.id, name, ...parts, lecturer: namedLecturer(lecturer) };
 }
 
 export async function renameSection(

@@ -69,12 +69,47 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 - A local server takes it from `.dev.vars` (copy `.dev.vars.example`, never commit it). `npm run dev` reads that file once, at start, through Node's env file: restart after a change. A value already set in the shell wins.
 - A secret starting with `insecure-test-only-` is public and works only in the test builds, which set their own.
 
+## Lecturer titles
+
+- `PUT /api/lecturer-profiles/mine` `{ "titlePrefix", "titleSuffix" }`, each text or `null`, answers 200 `{ "user": SessionUser }`, for the lecturer only. Both titles are `null` in a student's `SessionUser`.
+- Show a lecturer's name with `displayName` from `#lib/display-name.ts`, never `name` alone. `section.lecturer` holds what it needs.
+
 ## Database
 
 - `getDb()` in `src/lib/server/db/client.ts` returns Drizzle on the `DB` binding. Bindings are declared in `cloudflare.config.ts` and typed by `npm run sync`; read them from `cloudflare:workers`.
 - Migrations live in `drizzle/`. After changing `src/lib/server/db/schema.ts`, make one with `npx drizzle-kit generate --name <name>`. Vitest applies them when the folder exists. A local server needs `cf d1 migrations apply <local id from cloudflare.config.ts> --dir drizzle --local`, with `--persist-to .cloudflare/state-e2e` inside the `preview:e2e` script for browser tests.
 - Never run `cf d1` without `--local`, `cf deploy` or `npm run deploy:backup`, unless the owner asked for it: all reach the real Cloudflare account.
 - `violationOf(error)` from `#lib/server/catalog.ts` answers `unique`, `foreign_key` or `null` for a failed Drizzle query.
+- A query on the path of file upload or download goes through `compileQuery` from `#lib/server/db/compiled-query.ts`, because building SQL text took over half the CPU time of the app code in an upload. Write it once at module level with `sql.placeholder(name)`, or `valueFor(column, name)` for a timestamp in a condition or in `sql` text; then call `execute(values)`, or `bind(values)` inside `env.DB.batch`, whose rows stay raw. Other queries use `getDb()` directly.
+
+## Files and materials
+
+```
+POST   /api/sections/{sectionId}/files?name=<name>   body = the file   -> 201 { "file": { "id", "name", "format", "sizeBytes" } }
+GET    /api/sections/{sectionId}/files/{fileId}                        -> 200, the file
+DELETE /api/sections/{sectionId}/files/{fileId}                        -> 204, only the uploader's own file that nothing uses
+GET    /api/sections/{sectionId}/materials                             -> 200 { "materials": [{ "id", "title", "createdAt", "file" }] }
+POST   /api/sections/{sectionId}/materials           { "title", "fileId" }   -> 201 { "material" }
+PATCH  /api/sections/{sectionId}/materials/{materialId}   { "title"?, "fileId"? }   -> 200 { "material" }
+DELETE /api/sections/{sectionId}/materials/{materialId}                -> 204, its file is deleted too
+PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   -> 200 { "materials" }, or 409 when the ids are not exactly those of the Kelas
+```
+
+- A file is opened through one address only, `GET /api/sections/{sectionId}/files/{fileId}`, where `openFile` in `#lib/server/file-access.ts` decides from what uses the file. Never serve an R2 object from anywhere else. A new kind of use gets its condition there.
+- A file is `reserved` while it uploads, `stored` once checked, `attached` while something uses it, then `deleting`. Code outside the upload service uses and releases files only through `#lib/server/file-store.ts`.
+- To use files, run one Drizzle `batch`: your own insert with `areAllAttachable(ids, userId)` in its `where`, then `attachFiles(ids, userId)`. A file that is missing, of another account or already used writes nothing: answer 422 `validation_failed` on its field, code `unavailable`.
+- To release files, run `releaseFiles(ids | subquery, condition?)` in the `batch` before the statement that deletes the references, then `purgeFiles(ids)` after the `batch`. It deletes the R2 object first and the row second, so recorded space is never smaller than the bucket, and it never throws. A `stored` or `reserved` file older than 24 hours is removed by a later upload.
+- A D1 `batch` fails for `db.run(sql...)` or `db.all(sql...)` with parameters: use query builder statements.
+- A join inside a D1 `batch` answers shifted columns when two tables share a column name, such as `materials.id` and `files.id`: read such a list outside the `batch`.
+- On a screen, `FileUpload.svelte` uploads one file and `FileLink.svelte` shows one. A stored file that is not saved is deleted with `discardUpload` from `#lib/file-upload.ts`.
+- A form with a `FileUpload` binds `hasProblem`, true while the last choice was refused or failed to upload. While it is true, saving sends nothing and moves focus to that upload.
+- The groups of an assignment live under `/api/sections/{sectionId}/assignments/{assignmentId}`: `groups`, `group-memberships/{studentId}` and `group-copies`, for the lecturer only. A change there carries its conditions in the `where` of the write: the assignment is a group assignment of the Kelas, the student is actively enrolled, and a deleted group has no submission.
+- A student reads and writes a Jawaban at `GET` and `PUT /api/sections/{sectionId}/assignments/{assignmentId}/submissions/mine`. The answer carries `state`, computed by `submissionStateAt` in `#lib/server/submission-state.ts`, so a screen never repeats the deadline rule.
+- `submissions` and `submission_items` are written only through `submit` in `#lib/server/submission-writes.ts`. The first statement of its `batch` checks everything in its own `where`: enrollment, assignment open, deadline, current group, `revision` and files. The later ones run only for the row with the `revision` that this request drew.
+- `revision` is a random number, not a counter: compare it for equality only. A counter would let the loser of two simultaneous submissions pass for the winner.
+- Late is never stored. Compute it with `isLate(submittedAt, dueAt)` from `submission-state.ts`: exactly at the deadline is on time.
+- A YouTube link is checked with `youtubeLinkOf` from `#lib/youtube-link.ts`, on the screen and on the server.
+- A browser test that leaves materials or assignments calls `clearCoursework()` from `e2e/classroom.ts` in `afterEach`, because a Kelas with either cannot be deleted.
 
 ## Tests
 
@@ -90,9 +125,12 @@ Vitest runs the built Worker, so use `npm test`; `npx vitest run` alone tests th
 
 ## Screens
 
-- Every user-facing string, `aria-label` included, is a message in both `messages/id.json` and `messages/en.json`, used as `m.key()` from `#lib/paraglide/messages.js`. Indonesian is the default.
+- Times are stored in UTC, and typed and shown in WIB whatever the device's time zone, through `#lib/wib-time.ts`. A deadline is typed to the minute and lasts to the end of it.
+- Every user-facing string, `aria-label` included, is a message in both languages, in `messages/{id,en}.json` or a feature file below, used as `m.key()` from `#lib/paraglide/messages.js`. Indonesian is the default.
+- Texts of a feature go in `messages/{id,en}/<feature>.json`: `materials`, `files`, `storage`, `assignments`, `groups`, `submissions` or `profile`. Every key starts with its feature name, such as `materials_empty`, because the same key in two files overwrites one of them without a warning. A new file also goes into `pathPattern` in `project.inlang/settings.json`.
 - Light mode is the default and ignores the system preference. Dark mode is the `dark` class on `<html>`, managed by `#lib/theme.svelte.ts`.
 - `+layout.svelte` owns the header, the `<main>` element and the toaster. A page adds one `h1`, a `<title>` and its own width. Show a toast with `toast` from `svelte-sonner`.
+- Under `/sections/[sectionId]`, the section layout owns the `h1` and writes `<title>` only while the Kelas is loading, not found or failed. Each page there writes its own `<title>`, with the Kelas name from `label` of the `opened-section` context, and adds its menu entry to `LECTURER_MENU` or `STUDENT_MENU` in that layout.
 - Every `toast.error` passes `{ duration: Number.POSITIVE_INFINITY }`, so it stays until closed; a message that can repeat also passes a fixed `id`.
 - Colours are the tokens in `src/app.css`:
 

@@ -23,8 +23,12 @@ export const HTTP_STATUS = {
 	FORBIDDEN: 403,
 	NOT_FOUND: 404,
 	METHOD_NOT_ALLOWED: 405,
+	REQUEST_TIMEOUT: 408,
+	CONFLICT: 409,
+	LENGTH_REQUIRED: 411,
 	PAYLOAD_TOO_LARGE: 413,
 	UNPROCESSABLE_CONTENT: 422,
+	TOO_MANY_REQUESTS: 429,
 	INTERNAL_SERVER_ERROR: 500
 } as const;
 
@@ -44,6 +48,10 @@ const ERRORS_BY_STATUS: Record<number, { code: string; message: string }> = {
 	[HTTP_STATUS.METHOD_NOT_ALLOWED]: {
 		code: 'method_not_allowed',
 		message: 'Method is not supported by this resource'
+	},
+	[HTTP_STATUS.LENGTH_REQUIRED]: {
+		code: 'length_required',
+		message: 'Request needs a Content-Length header'
 	},
 	[HTTP_STATUS.PAYLOAD_TOO_LARGE]: {
 		code: 'payload_too_large',

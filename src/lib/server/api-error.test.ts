@@ -138,6 +138,7 @@ describe('toApiError', () => {
 
 	it.each([
 		[403, 'forbidden'],
+		[411, 'length_required'],
 		[418, 'request_failed'],
 		[503, 'internal_error']
 	])('maps a framework error with status %i to %s', (status, code) => {

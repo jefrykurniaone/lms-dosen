@@ -8,30 +8,63 @@
 	import LecturerShell from '#lib/components/LecturerShell.svelte';
 	import StudentShell from '#lib/components/StudentShell.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
+	import { displayName } from '#lib/display-name.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { SectionView } from '#lib/server/access.ts';
 
 	type Status = 'loading' | 'ready' | 'missing' | 'failed';
+	type OpenedSection = { section: SectionView | null; readonly label: string };
 
 	let { children }: Readonly<{ children: Snippet }> = $props();
 
 	const PAGE_LINK =
-		'-mb-px flex min-h-10 items-center border-b-2 border-transparent px-2.5 text-muted-foreground hover:text-foreground focus-visible:-outline-offset-2 aria-[current=page]:border-brand aria-[current=page]:font-medium aria-[current=page]:text-foreground';
+		'-mb-px flex min-h-10 items-center border-b-2 border-transparent px-2.5 text-muted-foreground hover:text-foreground focus-visible:-outline-offset-2 aria-[current]:border-brand aria-[current]:font-medium aria-[current]:text-foreground';
+	const VIEWER_ROUTE = '/sections/[sectionId]/files/[fileId]';
+	const MATERIALS_ENTRY = {
+		route: '/sections/[sectionId]',
+		label: () => m.materials_heading()
+	} as const;
+	const ASSIGNMENTS_ENTRY = {
+		route: '/sections/[sectionId]/assignments',
+		label: () => m.assignments_heading()
+	} as const;
+	const STUDENTS_ENTRY = {
+		route: '/sections/[sectionId]/students',
+		label: () => m.students_heading()
+	} as const;
+	const SETTINGS_ENTRY = {
+		route: '/sections/[sectionId]/settings',
+		label: () => m.section_nav_settings()
+	} as const;
+	const LECTURER_MENU = [MATERIALS_ENTRY, ASSIGNMENTS_ENTRY, STUDENTS_ENTRY, SETTINGS_ENTRY];
+	const STUDENT_MENU = [MATERIALS_ENTRY, ASSIGNMENTS_ENTRY];
 
 	const session = getSessionState();
-	const opened = $state<{ section: SectionView | null }>({ section: null });
+	const sectionId = $derived(String(page.params.sectionId));
+	const userId = $derived(session.user?.id);
+	let shown = $state<SectionView | null>(null);
 	let status = $state<Status>('loading');
+	let latestLoad = 0;
 
-	const isStudentList = $derived(page.route.id === '/sections/[sectionId]/students');
+	const opened: OpenedSection = {
+		get section() {
+			return shown;
+		},
+		set section(next) {
+			if (!next || next.id === sectionId) shown = next;
+		},
+		get label() {
+			return shown ? labelOf(shown) : '';
+		}
+	};
+
+	const menu = $derived(session.user?.role === 'lecturer' ? LECTURER_MENU : STUDENT_MENU);
 	const isAnswered = $derived(status === 'ready' || status === 'missing');
 	const heading = $derived.by(() => {
 		if (status === 'missing') return m.section_missing_heading();
-		return opened.section ? labelOf(opened.section) : m.session_loading();
+		if (status === 'failed') return m.section_failed_heading();
+		return opened.label || m.session_loading();
 	});
-
-	const title = $derived(
-		isStudentList ? m.students_title({ name: heading }) : m.section_title({ name: heading })
-	);
 
 	setContext('opened-section', opened);
 
@@ -45,32 +78,43 @@
 		return code === 'section_not_found' ? 'missing' : 'failed';
 	}
 
-	async function load(sectionId: string) {
-		const isCurrent = () => page.params.sectionId === sectionId;
-		opened.section = null;
+	function currentOf(route: string): 'page' | 'true' | undefined {
+		if (page.route.id === route) return 'page';
+		const isSubpage = route === ASSIGNMENTS_ENTRY.route && page.route.id?.startsWith(`${route}/`);
+		return isSubpage ? 'true' : undefined;
+	}
+
+	async function load(requested: string) {
+		const turn = ++latestLoad;
+		shown = null;
 		status = 'loading';
 		try {
-			const { section } = await apiRequest<{ section: SectionView }>(`/api/sections/${sectionId}`);
-			if (!isCurrent()) return;
-			opened.section = section;
+			const { section } = await apiRequest<{ section: SectionView }>(`/api/sections/${requested}`);
+			if (turn !== latestLoad) return;
+			shown = section;
 			status = 'ready';
 		} catch (error) {
-			if (isCurrent()) status = statusFor(error);
+			if (turn === latestLoad) status = statusFor(error);
 		}
 	}
 
 	function retry() {
-		void load(String(page.params.sectionId));
+		void load(sectionId);
 	}
 
+	$effect.pre(() => {
+		if (userId) void load(sectionId);
+	});
+
 	$effect(() => {
-		if (session.user) void load(String(page.params.sectionId));
-		else void goto(resolve('/login'), { replace: true });
+		if (!userId) void goto(resolve('/login'), { replace: true });
 	});
 </script>
 
 <svelte:head>
-	<title>{title}</title>
+	{#if status !== 'ready'}
+		<title>{m.section_title({ name: heading })}</title>
+	{/if}
 </svelte:head>
 
 {#snippet facts()}
@@ -91,26 +135,25 @@
 			</dd>
 			<dt class="text-muted-foreground">{m.section_name_short()}</dt>
 			<dd class="wrap-anywhere">{opened.section.name}</dd>
+			{#if session.user?.role === 'student'}
+				<dt class="text-muted-foreground">{m.profile_lecturer_label()}</dt>
+				<dd class="wrap-anywhere">{displayName(opened.section.lecturer)}</dd>
+			{/if}
 		</dl>
 	{/if}
 {/snippet}
 
 {#snippet pages(sectionId: string)}
 	<nav aria-label={m.section_nav()} class="flex flex-wrap gap-1 border-b px-2">
-		<a
-			href={resolve('/sections/[sectionId]/students', { sectionId })}
-			aria-current={isStudentList ? 'page' : undefined}
-			class={PAGE_LINK}
-		>
-			{m.students_heading()}
-		</a>
-		<a
-			href={resolve('/sections/[sectionId]', { sectionId })}
-			aria-current={isStudentList ? undefined : 'page'}
-			class={PAGE_LINK}
-		>
-			{m.section_nav_settings()}
-		</a>
+		{#each menu as entry (entry.route)}
+			<a
+				href={resolve(entry.route, { sectionId })}
+				aria-current={currentOf(entry.route)}
+				class={PAGE_LINK}
+			>
+				{entry.label()}
+			</a>
+		{/each}
 	</nav>
 {/snippet}
 
@@ -141,7 +184,10 @@
 		{@render body()}
 	</LecturerShell>
 {:else if session.user}
-	<StudentShell {heading}>
+	<StudentShell {heading} isWide={page.route.id === VIEWER_ROUTE}>
+		{#if opened.section}
+			{@render pages(opened.section.id)}
+		{/if}
 		{@render body()}
 		<div class="px-4">{@render facts()}</div>
 	</StudentShell>

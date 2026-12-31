@@ -1,0 +1,16 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"profile_heading": "Profile",
+	"profile_title": "Profile | LMS",
+	"profile_name_label": "Name",
+	"profile_username_label": "Username",
+	"profile_identity_fixed": "The name and username cannot be changed here.",
+	"profile_prefix_label": "Title before the name (optional)",
+	"profile_prefix_example": "Example: Dr.",
+	"profile_suffix_label": "Title after the name (optional)",
+	"profile_suffix_example": "Example: M.Hum.",
+	"profile_too_long": "A title has at most {maximum} characters.",
+	"profile_preview_label": "Full name preview",
+	"profile_saved": "Profile saved.",
+	"profile_lecturer_label": "Lecturer"
+}

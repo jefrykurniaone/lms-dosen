@@ -39,7 +39,13 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-CI runs the same commands on every pull request, and also:
+CI runs the same commands on every pull request and every push to `main`. They are split over jobs that run side by side:
+
+- **Code checks** runs all of them except the browser tests.
+- **Browser tests** runs `npm run test:e2e` twice, once for the `phone` project and once for the `desktop` project, each on its own runner.
+- **Verify** passes only when both of these succeeded. A failed, cancelled or skipped job turns it red.
+
+CI also runs:
 
 - `npm audit --audit-level=high`, which fails on a known vulnerability of level high or critical.
 - SonarCloud, which fails when the quality gate is red. Without the `SONAR_TOKEN` secret, as on a Dependabot pull request, this step is skipped with a warning.

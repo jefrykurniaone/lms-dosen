@@ -1,5 +1,7 @@
 # Backup and restore
 
+**Only the database is backed up. Uploaded files are not** ([why](#files-are-not-backed-up)).
+
 > **The restore from a backup file was tried once, on 2026-12-29, on the test environment.** A real backup file was put in order and loaded into a new, empty D1 database. All 11 tables had the same number of rows as the source, with 19 indexes and no broken foreign key. It did **not** show that the rows of sections, courses, programs, terms and enrollments come back, because those tables were empty: of the 1109 rows, 1104 were sign-in sessions. Time Travel and pointing the app at a restored database have not been tried. Run the [drill](#try-the-restore-once) again when those tables hold data.
 
 ## What is backed up
@@ -16,11 +18,18 @@ The Worker has a [Cron Trigger](https://developers.cloudflare.com/workers/config
 - Each copy is one SQL file, such as `d1-2027-01-02T19-00-00Z.sql`. The name holds the UTC time of the schedule, or the time the run started when it was started by hand.
 - The newest 8 copies are kept. Older ones are deleted only after a new copy is stored and is not empty. A failed or empty export deletes nothing.
 - Only files with that name pattern are counted or deleted.
-- Only the database is copied, not files kept in R2.
+- Only the database is copied. See [Files are not backed up](#files-are-not-backed-up).
 - The database may not answer queries while it is exported.
 - D1's export changes one rare kind of text: if it holds both a line break and the two characters `\n`, those two characters come back as a line break. This was seen on a local D1 database.
 
 A copy holds student names, student numbers, password hashes and sign-in sessions. Never put one in this repository.
+
+## Files are not backed up
+
+Materials, assignment attachments and submissions are files in the app's own R2 bucket. Nothing copies them, on purpose: a second copy would double the use of R2, from an estimated 4.8 GB to 9.6 GB a semester, which is past the app's limit of 9 GB.
+
+- A deleted file cannot be brought back. Time Travel and a backup file bring back only the database.
+- After a restore the database and the bucket can disagree. The database can name a file that was deleted after the moment you restore to, and the bucket can hold files that the database no longer knows. [Check the files](#check-the-files-after-a-restore) after every restore.
 
 ## Which way to restore
 
@@ -48,6 +57,8 @@ npx cf d1 query <database uuid> --sql "delete from sessions"
 ```
 
 Everybody signs in again. Passwords are the ones of that moment: a password changed after it is the old one again. See also [setup links](#setup-links-after-a-restore).
+
+Then [check the files](#check-the-files-after-a-restore), because Time Travel changes the database only.
 
 ## From a backup file
 
@@ -121,7 +132,9 @@ The file holds password hashes and sign-in sessions. Keep it in a private folder
 
 9. Sign in to the app and check the data. The server secret stays on the app Worker, so the passwords of the copy work.
 
-10. Delete the folder with both files: `rm -r "$work"`.
+10. [Check the files](#check-the-files-after-a-restore) with the uuid of the new database, because a backup file holds no files.
+
+11. Delete the folder with both files: `rm -r "$work"`.
 
 ## Setup links after a restore
 
@@ -136,6 +149,56 @@ node scripts/compare-row-counts.ts --remote --source <uuid> --restored <uuid>
 ```
 
 It prints one line for each table and marks each line that differs. It ends with exit code 0 only when both databases have the same tables with the same number of rows. It compares counts, not the content of the rows.
+
+## Check the files after a restore
+
+> **Tried on the test environment on 2026-12-30, with one file and without `--delete-orphans`.** It found nothing wrong while the file was there, and named the missing file and its material after the object was deleted. Deleting objects without a row, and a bucket with more than one page of objects, have been tested only with a stand-in for the bucket.
+
+The script compares the files in the app's bucket with the database. Without `--delete-orphans` it only reads. Run it in the project folder, signed in to Cloudflare, with `CLOUDFLARE_ACCOUNT_ID` set:
+
+```bash
+node scripts/check-files.ts --remote --database-id <uuid> --bucket <name>
+```
+
+| Environment | `--bucket`            | `--database-id`           |
+| ----------- | --------------------- | ------------------------- |
+| Test        | `lms-dosen-files-uji` | `D1_DATABASE_ID_UJI`      |
+| Production  | `lms-dosen-files`     | `D1_DATABASE_ID_PRODUKSI` |
+
+Give the database that the app uses now. After a restore from a backup file, that is the new one.
+
+| It reports                    | Meaning                                                       | What to do                                |
+| ----------------------------- | ------------------------------------------------------------- | ----------------------------------------- |
+| `Missing files`               | The database names a file that the bucket does not hold.      | Have the file uploaded again in the app.  |
+| `Objects without a row`       | The bucket holds files that take room the app does not count. | [Delete them](#delete-the-unknown-files). |
+| `Files with a different size` | The file in the bucket is damaged or is another file.         | Have the file uploaded again in the app.  |
+
+Each missing file is listed with its id and where it is used: a material, an attachment of an assignment, or a submission. To find the title of a material (use the table `assignments` for an assignment):
+
+```bash
+npx cf d1 query <uuid> --sql "select title from materials where id = '<material id>'"
+```
+
+Rows that are `reserved`, `stored` or `deleting` may have no file. The script only counts them. It never prints a file name or a person's name.
+
+It ends with exit code 0 only when all three findings are empty. A file uploaded while it runs can show as missing, so run it when nobody is uploading, or run it again.
+
+### Delete the unknown files
+
+**Delete only when you are sure that the restore stays.** These are often files uploaded after the moment you restored to. Undoing a Time Travel restore, or going back to the damaged database, makes the database name them again, and a deleted file is gone.
+
+```bash
+node scripts/check-files.ts --remote --database-id <uuid> --bucket <name> --delete-orphans
+```
+
+It prints the findings and the number of files first, then deletes them. The exit code of this run is still 1, so run the script once more without the option.
+
+It deletes nothing when:
+
+- `cf` fails, or gives an answer that the script cannot use;
+- no file in the bucket has a row in the database, which is what a wrong database or a wrong bucket looks like. It also happens when every file really is unknown, such as after a restore to a moment before the first upload. Delete those in the dashboard.
+
+This does not catch a database that is merely older than the one the app uses, such as the one of a [drill](#try-the-restore-once). Files uploaded since then would be deleted, so check the uuid first.
 
 ## Try the restore once
 
@@ -282,7 +345,7 @@ On the test environment, on 2026-12-29:
 - Emptying `sessions` in the restored database removed its 1104 sessions and changed nothing else.
 - `cf d1 delete` deleted the drill database.
 
-On a local D1 database, an export of the project's tables, loaded as it is, stops with `no such table: main.users`, and loads with every row and index after `order-backup.ts`.
+On a local D1 database, an export of the project's tables, loaded as it is, stops with `no such table: main.users`, and loads with every row and index after `order-backup.ts`. This was repeated on 2026-12-30 with the migrations up to `0003_materials_assignments` and rows in every table: 21 tables, 38 rows and 30 indexes, the same number of rows in every table of both databases and no broken foreign key.
 
 ## Not yet proven
 
@@ -297,3 +360,4 @@ Checked with tests in a local Workers runtime, dry runs, the help of `cf` and th
 - That a retry can ask for a finished export again.
 - That the permissions of the GitHub Actions token are enough to deploy a Workflow, a Cron Trigger and a bucket.
 - Replacing the token with `cf workers secrets update`.
+- `scripts/check-files.ts --delete-orphans` against a real bucket, and paging through more than one page of real objects.
