@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, exists, sql, type Placeholder, type SQL } from 'drizzle-orm';
+import type { TitledName } from '#lib/display-name.ts';
 import { ApiError, apiErrorForStatus, HTTP_STATUS } from '#lib/server/api-error.ts';
 import { requireSession, type SessionUser } from '#lib/server/auth.ts';
 import { getDb } from '#lib/server/db/client.ts';
@@ -9,6 +10,7 @@ import {
 	programs,
 	sections,
 	terms,
+	users,
 	type TermParity,
 	type UserRole
 } from '#lib/server/db/schema.ts';
@@ -19,6 +21,7 @@ export type SectionView = {
 	course: { id: string; name: string };
 	program: { id: string; name: string };
 	term: { id: string; startYear: number; parity: TermParity };
+	lecturer: TitledName;
 };
 
 export type SectionAccess = { user: SessionUser; section: SectionView };
@@ -28,7 +31,8 @@ const SECTION_VIEW = {
 	name: sections.name,
 	course: { id: courses.id, name: courses.name },
 	program: { id: programs.id, name: programs.name },
-	term: { id: terms.id, startYear: terms.startYear, parity: terms.parity }
+	term: { id: terms.id, startYear: terms.startYear, parity: terms.parity },
+	lecturer: { name: users.name, titlePrefix: users.titlePrefix, titleSuffix: users.titleSuffix }
 };
 
 const MAY_OPEN: Record<UserRole, (userId: string | Placeholder) => SQL> = {
@@ -63,6 +67,7 @@ function sectionsOpenTo(role: UserRole, userId: string | Placeholder, condition?
 		.innerJoin(courses, eq(courses.id, sections.courseId))
 		.innerJoin(programs, eq(programs.id, sections.programId))
 		.innerJoin(terms, eq(terms.id, sections.termId))
+		.innerJoin(users, eq(users.id, sections.lecturerId))
 		.where(and(MAY_OPEN[role](userId), condition))
 		.orderBy(
 			desc(terms.startYear),
