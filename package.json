@@ -79,6 +79,7 @@
 		"*.{css,html,json,md,yml}": "prettier --write"
 	},
 	"overrides": {
+		"ws": "8.23.4",
 		"@esbuild-kit/core-utils": {
 			"esbuild": "^0.25.12"
 		}
