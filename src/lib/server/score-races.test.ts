@@ -154,6 +154,16 @@ describe('a personal score whose student changes between the read and the write'
 		['moves to another group', () => place('a', SECOND), () => type(9000), 409, 'group_changed'],
 		['leaves the group', () => unplace('a'), () => type(9000), 409, 'group_changed'],
 		['joins a group', () => place('e', FIRST), () => type(9000, 'e', null), 409, 'group_changed'],
+		[
+			'gets a group through a new link',
+			async () => {
+				await link(QUIZ, 'tugas-kuis');
+				await addGroups('tugas-kuis', { 'kelompok-kuis': ['a'] });
+			},
+			() => type(9000, 'a', null, QUIZ),
+			409,
+			'group_changed'
+		],
 		['is removed', () => expel('a'), () => type(9000), 404, 'student_not_found'],
 		[
 			'works alone after all',
