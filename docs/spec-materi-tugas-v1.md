@@ -2,7 +2,7 @@
 
 - Spec: `.scratch/lms-materi-tugas/spec-01-materi-tugas.md`
 - Map: `.scratch/lms-materi-tugas/map.md`
-- Tickets: `.scratch/lms-materi-tugas/issues/01` to `24`
+- Tickets: `.scratch/lms-materi-tugas/issues/01` to `25`
 - Copied 2026-12-30, and again 2026-12-31 with the outcome notes, onto `feat/lms-materi-tugas`. The tracker is local and ignored by Git, so these paths exist only on the owner's machine.
 
 ---
