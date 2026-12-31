@@ -4,10 +4,12 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getSessionState } from '#lib/auth-client.ts';
+	import SchemeForm from '#lib/components/SchemeForm.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
 	const opened = getContext<{ readonly label: string }>('opened-section');
 	const session = getSessionState();
+	const id = $props.id();
 
 	if (session.user?.role !== 'lecturer') {
 		const sectionId = String(page.params.sectionId);
@@ -20,5 +22,10 @@
 </svelte:head>
 
 {#if session.user?.role === 'lecturer'}
-	<h2 class="px-4 py-3 font-semibold">{m.grading_heading()}</h2>
+	<section aria-labelledby={id}>
+		<h2 {id} class="px-4 py-3 font-semibold">{m.grading_heading()}</h2>
+		{#key page.params.sectionId}
+			<SchemeForm sectionId={String(page.params.sectionId)} />
+		{/key}
+	</section>
 {/if}
