@@ -1,7 +1,8 @@
 <script lang="ts">
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { page } from '$app/state';
-	import { apiRequest, ApiRequestError } from '#lib/api-client.ts';
+	import { apiRequest } from '#lib/api-client.ts';
+	import { failureCode } from '#lib/auth-client.ts';
 	import { BYTES_PER_GB } from '#lib/file-rules.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -22,8 +23,7 @@
 			const { storage } = await apiRequest<{ storage: Storage }>('/api/storage-limits');
 			return storage;
 		} catch (error) {
-			const code = error instanceof ApiRequestError ? error.code : String(error);
-			console.error(`Reading the storage limits failed: ${code}`, error);
+			failureCode(error);
 			return null;
 		}
 	}

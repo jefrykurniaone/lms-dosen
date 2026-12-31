@@ -3,7 +3,7 @@
 	import { getContext } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { apiRequest, ApiRequestError } from '#lib/api-client.ts';
+	import { apiRequest } from '#lib/api-client.ts';
 	import { failureCode, getSessionState } from '#lib/auth-client.ts';
 	import AssignmentFacts from '#lib/components/AssignmentFacts.svelte';
 	import FileLink from '#lib/components/FileLink.svelte';
@@ -31,8 +31,10 @@
 		return apiRequest<{ assignment: AssignmentView }>(path);
 	}
 
-	function signOutIfEnded(code: string) {
+	function codeOf(error: unknown): string {
+		const code = failureCode(error);
 		if (code === 'unauthenticated') session.user = null;
+		return code;
 	}
 
 	async function load(section: string, requested: string) {
@@ -44,8 +46,7 @@
 			assignment = answer.assignment;
 			status = 'ready';
 		} catch (error) {
-			const code = failureCode(error);
-			signOutIfEnded(code);
+			const code = codeOf(error);
 			if (!isShown(section, requested)) return;
 			status = code === 'assignment_not_found' ? 'missing' : 'failed';
 		}
@@ -57,9 +58,7 @@
 			const answer = await fetchAssignment(section, requested);
 			if (isShown(section, requested)) assignment = answer.assignment;
 		} catch (error) {
-			const code = error instanceof ApiRequestError ? error.code : String(error);
-			signOutIfEnded(code);
-			console.error(`Rereading the assignment failed: ${code}`, error);
+			codeOf(error);
 		}
 	}
 
