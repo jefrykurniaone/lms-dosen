@@ -243,12 +243,18 @@ describe('an upload that is cut off', () => {
 	});
 
 	it('is refused when R2 holds another number of bytes than was reserved', async () => {
-		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 		const put = env.FILES.put.bind(env.FILES);
 		const putOther = (key: string) => put(key, '%PDF-') as Promise<R2Object>;
-		vi.spyOn(env.FILES, 'put').mockImplementation(putOther);
+		const stored = vi.spyOn(env.FILES, 'put').mockImplementation(putOther);
 
-		expect((await uploadFile(lecturer, sectionId)).status).toBe(500);
+		const response = await uploadFile(lecturer, sectionId);
+
+		expect(response.status).toBe(500);
+		const fileId = String(stored.mock.calls[0]?.[0]);
+		expect(await response.text()).not.toContain(fileId);
+		const error: unknown = expect.stringContaining(`bytes for file ${fileId}`);
+		expect(log).toHaveBeenCalledWith(expect.objectContaining({ error }));
 		expect(await rows()).toEqual([]);
 		expect(await storedSizes()).toEqual({});
 	});

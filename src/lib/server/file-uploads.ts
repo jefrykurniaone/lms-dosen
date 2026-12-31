@@ -185,7 +185,8 @@ async function assertStoredContent(fileId: string, upload: Upload): Promise<void
 	const bytes = new Uint8Array((await object?.arrayBuffer()) ?? []);
 	const start = String.fromCharCode(...bytes);
 	if (object?.size !== upload.sizeBytes) {
-		throw new Error(`R2 stored ${object?.size ?? 0} of ${upload.sizeBytes} bytes`);
+		const stored = object?.size ?? 0;
+		throw new Error(`R2 stored ${stored} of ${upload.sizeBytes} bytes for file ${fileId}`);
 	}
 	if (HAS_SIGNATURE[upload.format](start)) return;
 	throw new ApiError({
@@ -197,7 +198,7 @@ async function assertStoredContent(fileId: string, upload: Upload): Promise<void
 
 async function markStored(fileId: string): Promise<void> {
 	const stored = await markReservedAsStored.execute({ fileId });
-	if (stored.length === 0) throw new Error('The reservation of this upload is gone');
+	if (stored.length === 0) throw new Error(`The reservation of file ${fileId} is gone`);
 }
 
 export async function receiveFile(

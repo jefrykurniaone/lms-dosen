@@ -27,6 +27,7 @@ import {
 const MANY_FILES = 1001;
 const FILES_PER_CLEANUP = 20;
 const RACES = 8;
+const IDS_PER_LOG = 5;
 const NOW = new Date();
 const EXPIRED_AT = NOW.getTime() - UNUSED_FILE_TTL_MS - 1;
 
@@ -186,11 +187,31 @@ describe('releasing and purging files', () => {
 		expect(await storedKeys()).toEqual([]);
 	});
 
+	it('logs how many files a failed cleanup was about, and the first few ids', async () => {
+		const ids: string[] = [];
+		for (let made = 0; made <= IDS_PER_LOG; made += 1) {
+			ids.push(await createFileRow(lecturer, { state: 'deleting' }));
+		}
+		const { log } = failR2Delete();
+
+		await purgeFiles(ids);
+		await purgeExpiredFiles(NOW);
+
+		const fileCount = ids.length;
+		expect(log).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining({ fileCount, fileIds: ids.slice(0, IDS_PER_LOG) })
+		);
+		expect(log).toHaveBeenNthCalledWith(2, expect.objectContaining({ fileCount }));
+	});
+
 	it('keeps counting a file that R2 could not delete, until a later upload succeeds', async () => {
 		const fileId = await storeAgainst(lecturer, { state: 'deleting' });
 		const { log, repair } = failR2Delete();
 		await purgeFiles([fileId]);
 		expect(log).toHaveBeenCalledOnce();
+		const about = { fileCount: 1, fileIds: [fileId] };
+		expect(log).toHaveBeenCalledWith(expect.objectContaining(about));
 		expect((await uploadFile(lecturer, sectionId, { content: 'not a PDF' })).status).toBe(422);
 		expect(await readUsedBytes()).toBe(
 			BACKUP_RESERVE_BYTES + SAMPLE_PDF.length + 'not a PDF'.length
@@ -231,7 +252,7 @@ describe('files that stay unused', () => {
 	});
 
 	it('leave no object behind when their upload finishes after the cleanup', async () => {
-		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 		const put = vi.spyOn(env.FILES, 'put');
 		const { readable, writable } = new FixedLengthStream(SAMPLE_PDF.length);
 		const response = uploadFile(lecturer, sectionId, { content: readable });
@@ -245,7 +266,11 @@ describe('files that stay unused', () => {
 		await writer.write(new TextEncoder().encode(SAMPLE_PDF));
 		await writer.close();
 
-		expect((await response).status).toBe(500);
+		const refused = await response;
+		expect(refused.status).toBe(500);
+		expect(await refused.text()).not.toContain(id);
+		const error: unknown = expect.stringContaining(`The reservation of file ${id} is gone`);
+		expect(log).toHaveBeenCalledWith(expect.objectContaining({ error }));
 		expect(await storedKeys()).toEqual([]);
 	});
 });
