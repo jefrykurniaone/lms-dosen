@@ -195,15 +195,21 @@ npx cf workers deployments create --worker lms-dosen --strategy percentage \
 npx cf d1 time-travel restore <database uuid> --timestamp <ISO 8601 UTC>
 ```
 
+## Proven on a real account
+
+Proven on 2026-12-31:
+
+- The permissions of the workflow token are enough for the migrations and the deploy.
+- A run of the workflow from `main`.
+- The `cf r2 buckets create` and `cf r2 buckets get` commands.
+- The bucket check of the workflow passes for an existing bucket, with the workflow token.
+- The new jobs of the `CI` workflow.
+
 ## Not yet proven
 
 Checked against the help and the code of `cf`, and with dry runs, but not yet against a real account:
 
+- That the bucket check of the workflow fails for a missing bucket, with the workflow token.
 - Replacing a secret with `cf workers secrets update`, and that the new value is live at once.
-- That the permissions of the workflow token are enough for the migrations and the deploy.
-- A run of the workflow. GitHub starts it only once the file is on `main`.
 - The rollback and restore commands.
-- The `cf r2 buckets create` and `cf r2 buckets get` commands. Their options were read in the code of `cf`, and the `location` field in the [API reference](https://developers.cloudflare.com/api/resources/r2/subresources/buckets/methods/get/).
-- That the bucket check of the workflow fails for a missing bucket and passes for an existing one, with the workflow token.
 - That a deploy creates a missing bucket with no location. This was read in the code of `cf` 1.4.0.
-- The new jobs of the `CI` workflow. They run for the first time on a pull request.
