@@ -105,6 +105,8 @@ PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   
 - A form with a `FileUpload` binds `hasProblem`, true while the last choice was refused or failed to upload. While it is true, saving sends nothing and moves focus to that upload.
 - The groups of an assignment live under `/api/sections/{sectionId}/assignments/{assignmentId}`: `groups`, `group-memberships/{studentId}` and `group-copies`, for the lecturer only. A change there carries its conditions in the `where` of the write: the assignment is a group assignment of the Kelas, the student is actively enrolled, and a deleted group has no submission.
 - A student reads and writes a Jawaban at `GET` and `PUT /api/sections/{sectionId}/assignments/{assignmentId}/submissions/mine`. The answer carries `state`, computed by `submissionStateAt` in `#lib/server/submission-state.ts`, so a screen never repeats the deadline rule.
+- After the deadline, a late or missing Jawaban that has been graded is `graded`, and `PUT` answers 409 `submission_graded`; emptying the score makes it `late` again. `closed`, `ungrouped` and `locked` win over it. Graded means `isAnswerGraded`, published or not.
+- `PUT submissions/mine` takes an optional `groupId`, the `group.id` last seen or `null`. Another group than the current one gets 409 `submission_changed`.
 - `submissions` and `submission_items` are written only through `submit` in `#lib/server/submission-writes.ts`. The first statement of its `batch` checks everything in its own `where`: enrollment, assignment open, deadline, current group, `revision` and files. The later ones run only for the row with the `revision` that this request drew.
 - `revision` is a random number, not a counter: compare it for equality only. A counter would let the loser of two simultaneous submissions pass for the winner.
 - Late is never stored. Compute it with `isLate(submittedAt, dueAt)` from `submission-state.ts`: exactly at the deadline is on time.
@@ -116,17 +118,34 @@ PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   
 ```
 GET /api/sections/{sectionId}/grading-scheme   -> 200 { "scheme": Scheme | null, "parallelSections": [{ "id", "name" }] }
 PUT /api/sections/{sectionId}/grading-scheme   { "revision", "components": [{ "id", "name", "weight" }], "rubricMinimums", "letterGrades": [{ "name", "minimum" }] }   -> 200, the same as GET
+POST /api/sections/{sectionId}/assessments      { "componentId", "name", "hasRubric", "assignmentId": id | null }   -> 201 { "assessment" }
+PATCH /api/sections/{sectionId}/assessments/{assessmentId}   { "name"?, "componentId"?, "hasRubric"?, "isPublished"? }   -> 200 { "assessment" }
+PUT /api/sections/{sectionId}/assessment-links/{assignmentId}   { "assessmentId" }   -> 200 { "link": { "assignmentId", "assessmentId" } }
+DELETE /api/sections/{sectionId}/assessment-links/{assignmentId}   -> 204
+GET /api/sections/{sectionId}/scores   -> 200 { "scheme", "parallelSections", "students": [{ "id", "studentNumber", "name", "status" }], "groups": [{ "id", "assessmentId", "name", "studentIds" }], "scores": { assessmentId: { studentId: value } }, "groupScores": { assessmentId: { groupId: value } } }
+PUT /api/sections/{sectionId}/assessments/{assessmentId}/scores/{studentId}   { "value": 0..10000 | null, "groupId": id | null }   -> 200 { "score": { "value", "effective" } }
+PUT /api/sections/{sectionId}/assessments/{assessmentId}/group-scores/{groupId}   { "value": 0..10000 | null }   -> 200 { "groupScore": { "value" } }
+POST /api/sections/{sectionId}/assessments/{assessmentId}/zero-fills   {}   -> 200 { "filledStudents" }
+GET /api/sections/{sectionId}/score-changes?studentId=<id>   -> 200 { "changes": [{ "assessmentId", "cause", "oldValue", "newValue", "changedAt", "changedBy": { "name" } }] }, newest first
 ```
 
 - Scores, weights and minimums are integers in hundredths in the database, the API and every calculation: 82.5 is `8250` and 25% is `2500`. Only `#lib/scoring/score-text.ts` turns them into text and back.
 - `src/lib/scoring/` holds pure modules for the browser and the server, without Paraglide, Svelte or server code: `final-score.ts` and `grades.ts` compute, `score-text.ts` reads and writes numbers, and `scheme-rules.ts` lists the problems of a scheme per field.
 - Parallel sections (Kelas paralel) have the same lecturer, course, program and term, and share one grading scheme. The scheme is found through those four columns and never stored in the Kelas. A Kelas without a saved scheme has `"scheme": null`.
-- `grading-scheme` is for the lecturer only. `assignmentId` of an assessment is the assignment linked in the opened Kelas, or `null`.
+- These addresses are for the lecturer only. `assignmentId` of an assessment is the assignment linked in the opened Kelas, or `null`.
 - `revision` is the random number last seen, or `null` when there is no scheme yet. Another one gets 409 `grading_scheme_changed`. A new component is sent with `"id": null`, and one that is not sent is deleted.
 - A component that still holds assessments gets 409 `component_in_use`, with `{ "field": "components.<component id>", "code": "in_use" }` for each one.
 - `grading_components` is written only by `saveScheme` in `#lib/server/grading-schemes.ts`, because `revision` must change with it. The same module has `readScheme(section)` for the hot path, `schemeIdOf(sectionId)` as a subquery, and the condition `isAssessmentOf(assessmentId, sectionId)`.
 - `#lib/server/score-conditions.ts` has the conditions for the `where` of a write: `isScoredIn(assessmentId, sectionId)`, `isAssignmentScored(target)` and `isAnswerGraded(target, { studentId } | { groupId })`. An override does not grade the answer of a group.
 - An empty score is a missing row, never 0 or `null`.
+- An assessment belongs to all parallel sections, a link to an assignment only to the opened Kelas. An assignment has at most one assessment, and an assessment at most one assignment per Kelas: otherwise 409 `assessment_linked`.
+- A link that involves a group assignment cannot be made, removed or replaced while the Kelas has a score for the assessment: 409 `assessment_scored`.
+- `isPublished: true` sets `published_at` once and never moves it, `false` empties it. It counts for all parallel sections, and writing scores ignores it.
+- The effective score of a student is their row in `scores`, otherwise the score of their group. A row in `scores` of a group member is an override (nilai khusus), and `null` as value removes it. Only a linked assignment of kind `group` gives an assessment groups. In SQL it is `effectiveScoreOf` from `#lib/server/section-scores.ts`.
+- `groupId` with a personal score is the group the lecturer sees, `null` for none. Another one gets 409 `group_changed`, so a stale screen never creates an override by accident.
+- `scores` and `group_scores` are written only by `score-writes.ts`, `group-score-writes.ts` and `zero-fills.ts` in `#lib/server/`, and `score_changes` only through `recordChanges` from `score-changes.ts`. Nothing changes a stored change.
+- A write is one `batch`: `recordChanges` first, reading the scores as they were, then the score, both with the same conditions in their `where`. The last change of every student, a removed one included, equals the effective score. `recordChanges` writes no row when the score stays the same.
+- Read changes by `changed_at` and then `rowid`, both descending. `recordChanges` never stores a time before the last change of that student, so this is the order of the writes even when two Workers' clocks differ.
 
 ## Tests
 
@@ -149,6 +168,7 @@ PUT /api/sections/{sectionId}/grading-scheme   { "revision", "components": [{ "i
 - Light mode is the default and ignores the system preference. Dark mode is the `dark` class on `<html>`, managed by `#lib/theme.svelte.ts`.
 - `+layout.svelte` owns the header, the `<main>` element and the toaster. A page adds one `h1`, a `<title>` and its own width. Show a toast with `toast` from `svelte-sonner`.
 - Under `/sections/[sectionId]`, the section layout owns the `h1` and writes `<title>` only while the Kelas is loading, not found or failed. Each page there writes its own `<title>`, with the Kelas name from `label` of the `opened-section` context, and adds its menu entry to `LECTURER_MENU` or `STUDENT_MENU` in that layout.
+- A lecturer's page there fills the right panel by setting `opened.panel = { label, content }` of the `opened-section` context in an `$effect`, where `content` is a snippet. The layout clears it when the route or the Kelas changes; a component that drops its panel while the page stays sets `null`. Below 1024 px the panel stacks under the page. Students have none.
 - Every `toast.error` passes `{ duration: Number.POSITIVE_INFINITY }`, so it stays until closed; a message that can repeat also passes a fixed `id`.
 - Colours are the tokens in `src/app.css`:
 
