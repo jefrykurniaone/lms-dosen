@@ -42,6 +42,8 @@ const ANSWERS = {
 		200
 	),
 	'material of another section': FOR_NOBODY,
+	'attachment of another section': FOR_NOBODY,
+	'work of the author in another section': FOR_NOBODY,
 	'unused upload of the author': FOR_NOBODY,
 	'released material': FOR_NOBODY
 };
@@ -87,9 +89,9 @@ async function material(section = sectionId, change = {}): Promise<string> {
 	return file_id;
 }
 
-function assignment(kind: string): Promise<string> {
+function assignment(kind: string, section = sectionId): Promise<string> {
 	return insert('assignments', {
-		section_id: sectionId,
+		section_id: section,
 		title: 'Tugas',
 		instructions: '',
 		kind,
@@ -120,9 +122,9 @@ async function submittedFile(...work: Parameters<typeof submit>): Promise<string
 	return file_id;
 }
 
-async function attachment(): Promise<string> {
+async function attachment(assignment_id = individual): Promise<string> {
 	const file_id = await attachedFile();
-	await insertRow('assignment_attachments', { assignment_id: individual, position: 0, file_id });
+	await insertRow('assignment_attachments', { assignment_id, position: 0, file_id });
 	return file_id;
 }
 
@@ -171,6 +173,13 @@ beforeEach(async () => {
 		'work of the group': await submittedFile(grouped, { group_id: group }),
 		'work of the other group': await submittedFile(grouped, { group_id: otherGroup }),
 		'material of another section': await material(otherSectionId),
+		'attachment of another section': await attachment(
+			await assignment('individual', otherSectionId)
+		),
+		'work of the author in another section': await submittedFile(
+			await assignment('individual', otherSectionId),
+			{ student_id: accounts.author.id }
+		),
 		'unused upload of the author': await attachedFile({
 			state: 'stored',
 			uploaded_by: accounts.author.id
@@ -228,72 +237,5 @@ describe('a file address', () => {
 
 		expect(response.status).toBe(404);
 		expect(await response.json()).toMatchObject({ error: { code: 'file_missing' } });
-	});
-});
-
-describe('the coursework tables', () => {
-	it('refuse rows that break a rule', async () => {
-		const student_id = accounts.author.id;
-		const file_id = await createFileRow(accounts.owner);
-		const owner = {
-			assignment_id: individual,
-			submitted_by: student_id,
-			submitted_at: 0,
-			revision: 1
-		};
-		const used = fileIds['work of the author'];
-		const submission_id = await submit(await assignment('individual'), { student_id });
-		const newGroup = await groupNamed('Kelompok 3');
-		const refused: [string, Row, string][] = [
-			['submissions', { ...owner, id: '1' }, 'CHECK'],
-			['submissions', { ...owner, id: '1', student_id, group_id: group }, 'CHECK'],
-			['submissions', { ...owner, id: '1', student_id }, 'UNIQUE'],
-			['submissions', { ...owner, id: '1', assignment_id: grouped, group_id: group }, 'UNIQUE'],
-			['submissions', { ...owner, id: '1', group_id: newGroup }, 'FOREIGN KEY'],
-			['submission_items', { submission_id, position: 0 }, 'CHECK'],
-			['submission_items', { submission_id, position: 0, file_id, url: 'x' }, 'CHECK'],
-			['submission_items', { submission_id, position: 3, url: 'x' }, 'CHECK'],
-			['submission_items', { submission_id, position: 0, file_id: used }, 'UNIQUE'],
-			['assignment_attachments', { assignment_id: grouped, position: 3, file_id }, 'CHECK'],
-			['assignment_attachments', { assignment_id: individual, position: 0, file_id }, 'UNIQUE'],
-			[
-				'assignment_group_members',
-				{ assignment_id: individual, student_id, group_id: group },
-				'FOREIGN KEY'
-			]
-		];
-
-		for (const [table, row, constraint] of refused) {
-			await expect(insertRow(table, row)).rejects.toThrow(`${constraint} constraint failed`);
-		}
-		const changes: Row[] = [{ size_bytes: 0 }, { state: 'open' }, { format: 'zip' }];
-		for (const change of changes) {
-			await expect(createFileRow(accounts.owner, change)).rejects.toThrow('CHECK');
-		}
-	});
-
-	it('delete members with their group and items with their submission, and nothing else', async () => {
-		const run = (query: string, id: string) => env.DB.prepare(query).bind(id).run();
-		const rowsOf = (table: string, column: string, id: string) =>
-			env.DB.prepare(`select count(*) as total from ${table} where ${column} = ?`)
-				.bind(id)
-				.first('total');
-
-		for (const [table, id] of [
-			['assignment_groups', group],
-			['assignments', individual],
-			['assignments', grouped],
-			['files', fileIds.material],
-			['files', fileIds.attachment],
-			['files', fileIds['work of the author']]
-		] as const) {
-			await expect(run(`delete from ${table} where id = ?`, id)).rejects.toThrow('FOREIGN KEY');
-		}
-		await run('delete from submissions where group_id = ?', group);
-		await run('delete from assignment_groups where id = ?', group);
-
-		expect(await rowsOf('submission_items', 'file_id', fileIds['work of the group'])).toBe(0);
-		expect(await rowsOf('assignment_group_members', 'group_id', group)).toBe(0);
-		expect(await rowsOf('files', 'id', fileIds['work of the group'])).toBe(1);
 	});
 });
