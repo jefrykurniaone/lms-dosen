@@ -136,7 +136,7 @@
 		ask({
 			title: moveTitle(student.name, from, to),
 			warning: moveWarning(student.name, from, to),
-			action: m.groups_move_confirm(),
+			action: to ? m.groups_move_confirm() : m.groups_remove_confirm(),
 			returnTo: [selectId(student.id)],
 			run: () => {
 				isAskingToMove = false;
