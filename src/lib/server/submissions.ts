@@ -34,7 +34,7 @@ export type SubmissionView = {
 
 export type OwnSubmission = {
 	state: SubmissionState;
-	group: { name: string; members: { name: string }[] } | null;
+	group: { id: string; name: string; members: { name: string }[] } | null;
 	submission: SubmissionView | null;
 };
 
@@ -216,7 +216,7 @@ export function ownSubmissionOf(record: SubmissionRecord, now: Date): OwnSubmiss
 	const { group, submission, dueAt } = record;
 	return {
 		state: stateOf(record, now),
-		group: group && { name: group.name, members: group.members },
+		group,
 		submission: submission && {
 			...submission,
 			submittedAt: submission.submittedAt.toISOString(),
