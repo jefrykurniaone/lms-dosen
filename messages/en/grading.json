@@ -58,5 +58,16 @@
 	"grading_components_in_use": "The component {names} still holds assessments, so it cannot be deleted. It is back in the form.",
 	"grading_removal_refused": "The component could not be deleted. Save again.",
 	"grading_changed": "The scheme was changed on another device. Load the latest scheme before saving. What you typed is replaced once you load it.",
-	"grading_reload": "Load the latest scheme"
+	"grading_reload": "Load the latest scheme",
+	"grading_impact_title": "Effect on final scores",
+	"grading_impact_description": "The count for each parallel class if you save this change.",
+	"grading_impact_add_description": "The new assessment has no scores yet, so final scores go back to Incomplete until you enter them.",
+	"grading_impact_failed": "The scores of one class could not be loaded, so the effect cannot be counted yet.",
+	"grading_impact_counting": "Counting the effect…",
+	"grading_impact_section": "Class {name}",
+	"grading_impact_scores": "Students whose final score changes: {count}",
+	"grading_impact_letters": "Students whose letter grade changes: {count}",
+	"grading_impact_incomplete": "Students whose final score goes back to Incomplete: {count}",
+	"grading_impact_visible": "Affected students who already see their final score: {count}",
+	"grading_impact_save_anyway": "Save without the count"
 }

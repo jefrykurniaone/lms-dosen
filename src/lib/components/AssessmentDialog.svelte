@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import { apiRequest, ApiRequestError } from '#lib/api-client.ts';
 	import { failureCode } from '#lib/auth-client.ts';
+	import SchemeImpact from '#lib/components/SchemeImpact.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
@@ -10,6 +11,7 @@
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import type { ImpactConfirmation, SchemeChange } from '#lib/scoring/scheme-impact.ts';
 	import { MAXIMUM_SCHEME_NAME_LENGTH } from '#lib/scoring/scheme-rules.ts';
 	import type { ParallelSection, Scheme, SchemeAssessment } from '#lib/server/grading-schemes.ts';
 
@@ -59,6 +61,7 @@
 	let name = $state(initial.name);
 	let componentId = $state(initial.componentId);
 	let hasRubric = $state(initial.hasRubric);
+	let impact = $state<ImpactConfirmation>();
 
 	const isLinking = $derived(choice !== NEW);
 	const nameError = $derived(
@@ -98,26 +101,36 @@
 		return (FAILURES[key] ?? m.failure_unexpected)();
 	}
 
-	async function write(): Promise<void> {
+	function preparedWrite(): () => Promise<void> {
 		const { sectionId, assessment, assignment } = props;
 		const base = `/api/sections/${sectionId}`;
 		if (isLinking) {
 			const path = `${base}/assessment-links/${assignment?.id}`;
-			return apiRequest(path, { method: 'PUT', body: { assessmentId: choice } });
+			const body = { assessmentId: choice };
+			return () => apiRequest(path, { method: 'PUT', body });
 		}
 		const fields = { name: name.trim(), componentId, hasRubric };
 		if (assessment) {
 			const path = `${base}/assessments/${assessment.id}`;
-			return apiRequest(path, { method: 'PATCH', body: fields });
+			return () => apiRequest(path, { method: 'PATCH', body: fields });
 		}
 		const body = { ...fields, assignmentId: assignment?.id ?? null };
-		return apiRequest(`${base}/assessments`, { method: 'POST', body });
+		return () => apiRequest(`${base}/assessments`, { method: 'POST', body });
 	}
 
-	async function save() {
+	function changeOf(): SchemeChange | null {
+		if (isLinking) return null;
+		const { assessment } = props;
+		if (!assessment) return { kind: 'add', componentId };
+		return { kind: 'move', assessmentId: assessment.id, componentId };
+	}
+
+	async function save(button: HTMLElement | null) {
 		isPending = true;
 		const saved = offered.find((other) => other.id === choice)?.name ?? name.trim();
+		const write = preparedWrite();
 		try {
+			if (!(await impact!.confirm(props, changeOf(), button))) return;
 			await write();
 			await props.onchanged();
 			isOpen = false;
@@ -136,7 +149,7 @@
 		hasSubmitted = true;
 		failure = '';
 		if (!isLinking && name.trim() === '') return document.getElementById(`${id}-name`)?.focus();
-		void save();
+		void save(event.submitter);
 	}
 
 	function changeOpen(shouldOpen: boolean) {
@@ -209,5 +222,6 @@
 			</div>
 		</form>
 		<p role="status" class="sr-only">{isPending ? m.action_saving() : ''}</p>
+		<SchemeImpact bind:this={impact} />
 	</Dialog.Content>
 </Dialog.Root>

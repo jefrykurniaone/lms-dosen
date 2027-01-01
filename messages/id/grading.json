@@ -58,5 +58,16 @@
 	"grading_components_in_use": "Komponen {names} masih berisi penilaian, jadi tidak bisa dihapus. Komponen itu dikembalikan ke formulir.",
 	"grading_removal_refused": "Penghapusan komponen ditolak. Coba simpan lagi.",
 	"grading_changed": "Skema sudah diubah dari perangkat lain. Muat skema terbaru sebelum menyimpan. Isian Anda diganti setelah Anda memuatnya.",
-	"grading_reload": "Muat skema terbaru"
+	"grading_reload": "Muat skema terbaru",
+	"grading_impact_title": "Dampak ke nilai akhir",
+	"grading_impact_description": "Hitungan untuk setiap Kelas paralel kalau perubahan ini disimpan.",
+	"grading_impact_add_description": "Penilaian baru belum punya nilai, jadi nilai akhir kembali Belum lengkap sampai nilainya diisi.",
+	"grading_impact_failed": "Nilai salah satu Kelas gagal dimuat, jadi dampaknya belum bisa dihitung.",
+	"grading_impact_counting": "Menghitung dampak…",
+	"grading_impact_section": "Kelas {name}",
+	"grading_impact_scores": "Nilai akhir berubah: {count} mahasiswa",
+	"grading_impact_letters": "Huruf mutu berubah: {count} mahasiswa",
+	"grading_impact_incomplete": "Nilai akhir kembali Belum lengkap: {count} mahasiswa",
+	"grading_impact_visible": "Di antara yang terkena, {count} mahasiswa sudah melihat nilai akhirnya.",
+	"grading_impact_save_anyway": "Simpan tanpa hitungan"
 }

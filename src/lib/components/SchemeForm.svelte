@@ -5,6 +5,7 @@
 	import { failureCode, getSessionState } from '#lib/auth-client.ts';
 	import SchemeBoundaries from '#lib/components/SchemeBoundaries.svelte';
 	import SchemeComponents from '#lib/components/SchemeComponents.svelte';
+	import SchemeImpact from '#lib/components/SchemeImpact.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -16,6 +17,7 @@
 		type ValidScheme
 	} from '#lib/scoring/scheme-rules.ts';
 	import { formatHundredths, parseHundredths } from '#lib/scoring/score-text.ts';
+	import type { ImpactConfirmation } from '#lib/scoring/scheme-impact.ts';
 	import type { ApiErrorField } from '#lib/server/api-error.ts';
 	import type { SchemeView } from '#lib/server/grading-schemes.ts';
 
@@ -59,6 +61,7 @@
 	let failure = $state('');
 	let isStale = $state(false);
 	let isPending = $state(false);
+	let impact = $state<ImpactConfirmation>();
 
 	const notice = $derived(isStale ? m.grading_changed() : failure);
 
@@ -83,18 +86,16 @@
 		return { key: newKey(), id, name, weight: numberText(weight) };
 	}
 
-	function proposal(): ValidScheme {
-		return defaultScheme({
-			assignments: m.grading_default_assignments(),
-			quizzes: m.grading_default_quizzes(),
-			participation: m.grading_default_participation(),
-			midterm: m.grading_default_midterm(),
-			finalExam: m.grading_default_final_exam()
-		});
-	}
-
 	function fill(next: SchemeView) {
-		const shown = next.scheme ?? proposal();
+		const shown =
+			next.scheme ??
+			defaultScheme({
+				assignments: m.grading_default_assignments(),
+				quizzes: m.grading_default_quizzes(),
+				participation: m.grading_default_participation(),
+				midterm: m.grading_default_midterm(),
+				finalExam: m.grading_default_final_exam()
+			});
 		view = next;
 		components = shown.components.map(componentRow);
 		rubric = shown.rubricMinimums.map(numberText);
@@ -221,10 +222,11 @@
 		failure = textOf(code);
 	}
 
-	async function save(scheme: ValidScheme) {
+	async function save(scheme: ValidScheme, button: HTMLElement | null) {
 		isPending = true;
 		const sent = [...components];
 		try {
+			if (!(await impact!.confirm(view!, { kind: 'scheme', ...scheme }, button))) return;
 			const body = { revision: view?.scheme?.revision ?? null, ...scheme };
 			const answer = await apiRequest<SchemeView>(path, { method: 'PUT', body });
 			view = answer;
@@ -248,7 +250,7 @@
 		const draft = draftOf();
 		const found = [...schemeProblems(draft), ...typedProblems()];
 		if (found.length > 0) return void show(found);
-		void save(draft as ValidScheme);
+		void save(draft as ValidScheme, event.submitter);
 	}
 
 	void load();
@@ -284,6 +286,7 @@
 				</Button>
 				<p role="status" class="sr-only">{isPending ? m.action_saving() : ''}</p>
 			</form>
+			<SchemeImpact bind:this={impact} />
 		</div>
 	</div>
 {:else if failure}
