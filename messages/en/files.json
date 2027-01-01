@@ -42,5 +42,7 @@
 	"files_zoom_in": "Zoom in",
 	"files_zoom_out": "Zoom out",
 	"files_zoom_level": "Zoom",
-	"files_page_of": "Page {page} of {total}"
+	"files_page_of": "Page {page} of {total}",
+	"files_viewer_back_assignment": "Back to the assignment",
+	"files_viewer_back_materials": "Back to the materials"
 }
