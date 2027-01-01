@@ -9,12 +9,14 @@ import {
 	type AssignmentTarget,
 	type GroupView
 } from '#lib/server/assignment-groups.ts';
+import { assignmentScored, hasScores } from '#lib/server/assignments.ts';
 import {
 	assignmentGroupMembers,
 	assignmentGroups,
 	assignments
 } from '#lib/server/db/coursework-schema.ts';
 import { getDb } from '#lib/server/db/client.ts';
+import { isAssignmentScored } from '#lib/server/score-conditions.ts';
 
 export type GroupCopy = { groups: GroupView[]; skippedStudents: number };
 
@@ -45,7 +47,8 @@ function insertGroups({ target, sourceId, copies }: Plan) {
 		eq(assignmentGroups.assignmentId, sourceId),
 		isGroupedAssignment(target),
 		isGroupedAssignment({ sectionId: target.sectionId, assignmentId: sourceId }),
-		hasNoGroups(target)
+		hasNoGroups(target),
+		not(isAssignmentScored(target))
 	);
 	return getDb()
 		.insert(assignmentGroups)
@@ -98,12 +101,14 @@ async function assertCopyable(target: AssignmentTarget, sourceId: string): Promi
 		throw validationFailed([{ field: SOURCE_FIELD, code: 'unavailable' }]);
 	}
 	const { groups } = await listGroups(target);
-	if (groups.length === 0) return;
-	throw new ApiError({
-		status: HTTP_STATUS.CONFLICT,
-		code: 'groups_exist',
-		message: 'The assignment already has groups'
-	});
+	if (groups.length > 0) {
+		throw new ApiError({
+			status: HTTP_STATUS.CONFLICT,
+			code: 'groups_exist',
+			message: 'The assignment already has groups'
+		});
+	}
+	if (await hasScores(target)) throw assignmentScored();
 }
 
 export async function copyGroups(target: AssignmentTarget, sourceId: string): Promise<GroupCopy> {

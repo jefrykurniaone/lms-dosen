@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	count,
 	createAccount,
+	createAssessment,
+	createParallelSection,
 	createRecord,
 	createSampleSection,
+	enroll,
 	send,
 	type TestAccount
 } from '../../../test/setup.ts';
@@ -17,6 +20,8 @@ const MISSING_ID = '00000000-0000-4000-8000-00000000dead';
 const STUDENTS = 100;
 const GROUPS = 7;
 const REMOVED_EVERY = 10;
+const ASSESSMENT = 'proyek';
+const FULL_WEIGHT = 10_000;
 
 let lecturer: TestAccount;
 let sectionId: string;
@@ -45,6 +50,26 @@ async function addGroup(assignmentId: string, name: string): Promise<string> {
 	const response = await call('POST', assignmentId, 'groups', { name });
 	return (await response.json<{ group: Group }>()).group.id;
 }
+
+const onSection = (method: string, path: string, body?: unknown, section = sectionId) =>
+	send(method, `/api/sections/${section}/${path}`, body, { cookie: lecturer.cookie });
+
+async function saveScheme(): Promise<void> {
+	const response = await onSection('PUT', 'grading-scheme', {
+		revision: null,
+		components: [{ id: null, name: 'Tugas', weight: FULL_WEIGHT }],
+		rubricMinimums: [0, 2000, 4100, 6100, 8100],
+		letterGrades: [{ name: 'E', minimum: 0 }]
+	});
+	const { scheme } = await response.json<{ scheme: { components: { id: string }[] } }>();
+	await createAssessment(scheme.components[0]!.id, { id: ASSESSMENT });
+}
+
+const link = (assignmentId: string, section = sectionId) =>
+	onSection('PUT', `assessment-links/${assignmentId}`, { assessmentId: ASSESSMENT }, section);
+
+const fillWithZero = (section = sectionId) =>
+	onSection('POST', `assessments/${ASSESSMENT}/zero-fills`, {}, section);
 
 function studentStatements(position: number, groupId: string) {
 	const id = `siswa-${position}`;
@@ -161,5 +186,59 @@ describe('copying the groups of another assignment', () => {
 		}
 		expect(await codeOf(await copy(undefined))).toEqual([422, 'validation_failed']);
 		expect(await count('assignment_groups')).toBe(2);
+	});
+});
+
+describe('copying into an assignment with scores', () => {
+	beforeEach(async () => {
+		await fillSource(GROUPS);
+		await saveScheme();
+	});
+
+	async function expectRefused(): Promise<void> {
+		expect(await codeOf(await copy(source))).toEqual([409, 'assignment_scored']);
+		expect(await count('assignment_groups')).toBe(GROUPS);
+		expect(await count('assignment_group_members')).toBe(GROUPS);
+	}
+
+	it('refuses after the empty scores were filled with 0', async () => {
+		await link(target);
+		expect((await fillWithZero()).status).toBe(200);
+		await expectRefused();
+	});
+
+	it('writes nothing when a score arrives just before the write', async () => {
+		await link(target);
+		beforeNextWrite(() => fillWithZero());
+		await expectRefused();
+		expect(await count('scores')).toBe(GROUPS);
+	});
+
+	it('copies when only the source assignment has scores', async () => {
+		await link(source);
+		await fillWithZero();
+		expect(await count('group_scores')).toBe(GROUPS);
+		expect((await copy(source)).status).toBe(201);
+	});
+
+	it('copies when only a parallel Kelas has scores', async () => {
+		const parallel = await createParallelSection(lecturer, sectionId);
+		await enroll(parallel, 'siswa-1');
+		await link(target);
+		await link(await createAssignment('group', parallel), parallel);
+		await fillWithZero(parallel);
+		expect(await count('scores')).toBe(1);
+		expect((await copy(source)).status).toBe(201);
+	});
+
+	it('copies again once every score is emptied', async () => {
+		await link(target);
+		await fillWithZero();
+		for (let position = 1; position <= GROUPS; position += 1) {
+			const path = `assessments/${ASSESSMENT}/scores/siswa-${position}`;
+			await onSection('PUT', path, { value: null, groupId: null });
+		}
+		expect(await count('scores')).toBe(0);
+		expect((await copy(source)).status).toBe(201);
 	});
 });
