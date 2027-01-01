@@ -1,3 +1,20 @@
 {
-	"$schema": "https://inlang.com/schema/inlang-message-format"
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"reading_open": "Baca dan nilai",
+	"reading_open_item": "Baca dan nilai: {name}",
+	"reading_title": "{owner}, {title}, {section} | LMS",
+	"reading_back": "Kembali ke daftar pengumpulan",
+	"reading_panel_label": "Penilaian jawaban",
+	"reading_score": "Nilai {assessment}",
+	"reading_score_label": "Nilai {assessment}: {name}",
+	"reading_previous": "Sebelumnya",
+	"reading_next": "Berikutnya",
+	"reading_items_label": "Isi jawaban",
+	"reading_nothing": "Belum ada jawaban untuk dibaca.",
+	"reading_download_hint": "File ini bukan PDF. Unduh untuk membacanya.",
+	"reading_not_linked": "Tugas ini belum masuk ke Nilai, jadi belum bisa dinilai di sini.",
+	"reading_open_assignment": "Buka halaman tugas",
+	"reading_unknown_owner": "Jawaban ini tidak ada di tugas ini.",
+	"reading_failed": "Jawaban gagal dimuat.",
+	"reading_lecturer_only": "Halaman ini hanya untuk dosen."
 }
