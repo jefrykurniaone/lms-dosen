@@ -1,0 +1,9 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"export_button": "Export to Excel",
+	"export_sheet_name": "Scores",
+	"export_component_score": "{name} score, weight {weight}%",
+	"export_file_name": "scores-{name}.xlsx",
+	"export_unsaved": "The scores were not exported, because some scores are not saved. {reason}",
+	"export_failed": "The Excel file could not be made. Try again."
+}

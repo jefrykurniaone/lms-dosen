@@ -1,0 +1,15 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"results_no_scheme": "Penilaian belum diatur dosen.",
+	"results_failed": "Nilai gagal dimuat.",
+	"results_component": "Komponen",
+	"results_weight": "Bobot",
+	"results_score": "Nilai",
+	"results_percent": "{value}%",
+	"results_unpublished": "Belum terbit",
+	"results_unscored": "Belum dinilai",
+	"results_incomplete": "Belum lengkap",
+	"results_final_score": "Nilai akhir",
+	"results_letter_grade": "Huruf mutu {letter}",
+	"results_collected": "Terkumpul {points} dari {weight} poin"
+}

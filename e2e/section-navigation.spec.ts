@@ -25,6 +25,7 @@ const LEAST_TARGET = 24;
 
 const STOPS = [
 	{ link: 'Tugas', reads: ['/assignments'], shows: 'Belum ada tugas.' },
+	{ link: 'Nilai', reads: ['/grading-scheme'], shows: 'Belum ada penilaian.' },
 	{ link: 'Mahasiswa', reads: ['/enrollments'], shows: /^Belum ada mahasiswa di Kelas ini/ },
 	{ link: 'Pengaturan', reads: [], shows: 'Ubah nama kelas' },
 	{ link: 'Materi', reads: ['/materials'], shows: NO_MATERIALS },
@@ -216,13 +217,23 @@ test('the menu marks the section being read', async ({ page }) => {
 	await expect(page.getByLabel('Judul')).toHaveValue('Esai Logika');
 	await expectMarked(page, 'Tugas', 'true');
 
+	await menuLink(page, 'Nilai').click();
+	await expectMarked(page, 'Nilai', 'page');
+	await page.getByRole('link', { name: 'Pengaturan penilaian' }).click();
+	await expect(page.getByRole('heading', { name: 'Pengaturan penilaian' })).toBeVisible();
+	await expectMarked(page, 'Nilai', 'true');
+
 	await menuLink(page, 'Materi').click();
 	await expectMarked(page, 'Materi', 'page');
 	await page.getByRole('link', { name: PDF_NAME, exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Isi PDF' })).toBeVisible();
-	await expect(menuLink(page, 'Materi')).toBeVisible();
-	const marked = page.getByRole('navigation', { name: 'Menu Kelas' }).locator('[aria-current]');
-	await expect(marked).toHaveCount(0);
+	await expectMarked(page, 'Materi', 'true');
+	await page.getByRole('link', { name: 'Kembali ke materi' }).click();
+	await expectMarked(page, 'Materi', 'page');
+
+	await page.goto(`/sections/${section.id}/files/${crypto.randomUUID()}`);
+	await expect(page.getByRole('heading', { name: 'File tidak ditemukan' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Kembali ke materi' })).toBeVisible();
 });
 
 async function widthOf(target: Locator): Promise<number> {

@@ -245,7 +245,7 @@ test('a group is renamed and deleted, and a failed change is said aloud', async 
 	await expectAccessible(page);
 	await press(page, deleting.getByRole('button', { name: 'Hapus' }), 'Enter');
 	await expect(heading(page, 'Kelompok Dua (0)')).toHaveCount(0);
-	await expect(heading(page, 'Kelompok')).toBeFocused();
+	await expect(heading(page, 'Kelompok 1 (1)')).toBeFocused();
 	const name = page.getByLabel('Nama kelompok baru');
 	await name.fill(' ');
 	await name.press('Enter');

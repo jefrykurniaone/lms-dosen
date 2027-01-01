@@ -16,6 +16,8 @@
 	"submissions_closed": "Tugas ini sudah ditutup, jadi jawabannya tidak bisa diganti lagi.",
 	"submissions_closed_empty": "Tugas ini sudah ditutup dan belum ada jawaban yang terkirim.",
 	"submissions_locked": "Deadline sudah lewat dan jawaban ini tepat waktu, jadi tidak bisa diganti lagi.",
+	"submissions_graded": "Jawaban ini sudah dinilai, jadi tidak bisa diubah lagi.",
+	"submissions_graded_empty": "Tugas ini sudah dinilai, jadi tidak bisa dikumpulkan lagi.",
 	"submissions_still_accepted": "Deadline sudah lewat. Jawaban masih diterima selama tugas belum ditutup, dengan tanda Terlambat.",
 	"submissions_replace": "Ganti jawaban",
 	"submissions_choose": "Isi jawaban",
@@ -62,6 +64,7 @@
 	"submissions_filter_result": "{label}: ditampilkan {shown} dari {total} baris.",
 	"submissions_row_submitted": "Sudah mengumpulkan",
 	"submissions_row_missing": "Belum mengumpulkan",
+	"submissions_row_changed_after_grading": "Diganti setelah dinilai",
 	"submissions_row_sender": "Dikirim oleh {name}",
 	"submissions_row_members": "Anggota: {names}",
 	"submissions_row_no_members": "Tidak ada anggota aktif."

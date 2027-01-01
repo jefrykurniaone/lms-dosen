@@ -1,6 +1,6 @@
 import { applyD1Migrations, reset } from 'cloudflare:test';
 import { env, exports } from 'cloudflare:workers';
-import { beforeAll, beforeEach } from 'vitest';
+import { beforeAll, beforeEach, vi } from 'vitest';
 import { storedPasswordHash } from '#lib/server/auth.ts';
 import type { EnrollmentStatus, UserRole } from '#lib/server/db/schema.ts';
 import {
@@ -44,7 +44,14 @@ const TABLES = [
 	'assignment_groups',
 	'assignment_group_members',
 	'submissions',
-	'submission_items'
+	'submission_items',
+	'grading_schemes',
+	'grading_components',
+	'assessments',
+	'assessment_links',
+	'scores',
+	'group_scores',
+	'score_changes'
 ];
 
 beforeAll(async () => {
@@ -150,12 +157,43 @@ export async function createSampleSection(lecturer: TestAccount, name = '1A'): P
 	return createRecord('sections', { courseId, programId, termId, name }, lecturer);
 }
 
+export async function createParallelSection(
+	lecturer: TestAccount,
+	sectionId: string,
+	change: { name?: string; courseId?: string; programId?: string; termId?: string } = {}
+): Promise<string> {
+	const identity = await env.DB.prepare(
+		'select course_id as courseId, program_id as programId, term_id as termId from sections where id = ?'
+	)
+		.bind(sectionId)
+		.first();
+	return createRecord('sections', { ...identity, name: '1B', ...change }, lecturer);
+}
+
 export async function insertRow(table: string, row: Row): Promise<void> {
 	const columns = Object.keys(row);
 	const places = columns.map(() => '?').join(', ');
 	await env.DB.prepare(`insert into ${table} (${columns.join(', ')}) values (${places})`)
 		.bind(...Object.values(row))
 		.run();
+}
+
+export async function createAssessment(componentId: string, change: Row = {}): Promise<string> {
+	const id = crypto.randomUUID();
+	const component = env.DB.prepare('select scheme_id from grading_components where id = ?');
+	await insertRow('assessments', {
+		id,
+		scheme_id: await component.bind(componentId).first<string>('scheme_id'),
+		component_id: componentId,
+		name: 'Esai',
+		name_key: id,
+		has_rubric: 1,
+		position: await count('assessments'),
+		created_at: 0,
+		updated_at: 0,
+		...change
+	});
+	return id;
 }
 
 export async function createFileRow(uploader: TestAccount, change: Row = {}): Promise<string> {
@@ -199,6 +237,29 @@ export async function createSampleFile(
 
 export async function count(table: string): Promise<number | null> {
 	return env.DB.prepare(`select count(*) as total from ${table}`).first('total');
+}
+
+export function beforeNextBatch(step: () => Promise<unknown>): void {
+	const batch = env.DB.batch.bind(env.DB);
+	vi.spyOn(env.DB, 'batch').mockImplementationOnce(async (statements) => {
+		await step();
+		return batch(statements);
+	});
+}
+
+export function holdBatches(untilWaiting: number): void {
+	const batch = env.DB.batch.bind(env.DB);
+	const all = Promise.withResolvers<void>();
+	const spy = vi.spyOn(env.DB, 'batch');
+	let waiting = 0;
+	for (let call = 0; call < untilWaiting; call += 1) {
+		spy.mockImplementationOnce(async (statements) => {
+			waiting += 1;
+			if (waiting === untilWaiting) all.resolve();
+			await all.promise;
+			return batch(statements);
+		});
+	}
 }
 
 export async function everyStoredValue(): Promise<string> {

@@ -15,10 +15,11 @@
 		heading: string;
 		actions?: Snippet;
 		details?: Snippet;
+		detailsLabel?: string;
 		children: Snippet<[SectionView[]]>;
 	};
 
-	let { heading, actions, details, children }: Readonly<Props> = $props();
+	let { heading, actions, details, detailsLabel, children }: Readonly<Props> = $props();
 
 	const session = getSessionState();
 
@@ -87,7 +88,7 @@
 			{/if}
 		</div>
 		{#if details}
-			<aside aria-label={m.section_details()} class="px-5 py-5 text-sm">
+			<aside aria-label={detailsLabel ?? m.section_details()} class="px-5 py-5 text-sm">
 				{@render details()}
 			</aside>
 		{/if}

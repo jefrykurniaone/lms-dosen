@@ -1,0 +1,20 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"reading_open": "Read and score",
+	"reading_open_item": "Read and score: {name}",
+	"reading_title": "{owner}, {title}, {section} | LMS",
+	"reading_back": "Back to the submissions",
+	"reading_panel_label": "Scoring of this submission",
+	"reading_score": "{assessment} score",
+	"reading_score_label": "{assessment} score: {name}",
+	"reading_previous": "Previous",
+	"reading_next": "Next",
+	"reading_items_label": "Parts of the submission",
+	"reading_nothing": "There is no submission to read yet.",
+	"reading_download_hint": "This file is not a PDF. Download it to read it.",
+	"reading_not_linked": "This assignment is not in Scores yet, so it cannot be scored here.",
+	"reading_open_assignment": "Open the assignment page",
+	"reading_unknown_owner": "This assignment has no such submission.",
+	"reading_failed": "The submission could not be loaded.",
+	"reading_lecturer_only": "This page is only for the lecturer."
+}

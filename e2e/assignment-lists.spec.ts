@@ -181,7 +181,7 @@ test('a list that cannot be read stays, and the change still counts', async ({ p
 
 	await page.route(STATUS_READS, (route) => route.abort('connectionfailed'));
 	await rename(page, 'Kelompok 2', 'Kelompok Dua');
-	await expect(page.getByText('Nama kelompok diubah menjadi Kelompok Dua.')).toBeVisible();
+	await expect(page.locator('[data-sonner-toast]')).toContainText('menjadi Kelompok Dua.');
 	await expect(heading(page, 'Kelompok Dua (0)')).toBeVisible();
 	await expect(statusList(page).getByRole('alert')).toContainText('gagal dimuat');
 	await expect(rowOf(page, 'Kelompok 2')).toBeVisible();
@@ -224,6 +224,35 @@ test('the lecturer keeps their place while the lists change length', async ({ pa
 		await expect(heading(page, 'Kelompok Baru (0)')).toBeVisible();
 	});
 	await expect(reload).toBeFocused();
+});
+
+test('a rename keeps the rows in place and a delete moves on to a neighbour', async ({ page }) => {
+	const { sectionId } = await openClass(page, 0);
+	const { address, api } = await addAssignment(page, sectionId);
+	for (const name of [GROUP, 'Kelompok 2']) await addGroup(page, api, name);
+	await page.goto(address);
+	await button(page, 'Tambah kelompok').click();
+	await expect(editor(page)).toContainText('Kelompok 3 dibuat.');
+	const row = heading(page, `${UNGROUPED} (0)`);
+	await button(page, `Ubah nama ${GROUP}`).scrollIntoViewIfNeeded();
+	const before = await topOf(row);
+	await button(page, `Ubah nama ${GROUP}`).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	expect(await topOf(row)).toBe(before);
+	await page.getByRole('dialog').getByLabel('Nama kelompok').fill('Kelompok 0');
+	await answer(page, `Ubah nama ${GROUP}`, 'Simpan');
+	expect(await topOf(row)).toBe(before);
+	const deletions = [
+		['Kelompok 2', 'Kelompok 3 (0)'],
+		['Kelompok 3', 'Kelompok 0 (0)'],
+		['Kelompok 0', `${UNGROUPED} (0)`]
+	] as const;
+	for (const [name, next] of deletions) {
+		await button(page, `Hapus ${name}`).click();
+		await answer(page, `Hapus ${name}?`, 'Hapus');
+		await expect(heading(page, next)).toBeFocused();
+		await expect(heading(page, next)).toBeInViewport();
+	}
 });
 
 test('a group renamed meanwhile is not another group', async ({ page, browser }) => {

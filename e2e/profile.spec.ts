@@ -16,7 +16,8 @@ const FULL_NAME = 'Dr. Dosen Contoh, M.Hum.';
 const SAVED = 'Profil disimpan.';
 const TOO_LONG = 'Gelar paling panjang 50 huruf.';
 const LONGEST = 'A'.repeat(50);
-const WIDTHS = [320, 390, 1920];
+const WIDE_WIDTH = 1920;
+const WIDTHS = [320, 390, WIDE_WIDTH];
 const HEIGHT = 844;
 const HAS_FORM = 'data-has-form';
 const PROFILE_API = '**/api/lecturer-profiles/mine';
@@ -40,6 +41,15 @@ async function saveTitles(page: Page, prefix: string, suffix: string) {
 async function expectFits(page: Page) {
 	const width = page.viewportSize()?.width;
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+}
+
+async function expectWholeInHeader(page: Page, name: string) {
+	const shown = page.getByRole('banner').getByText(name, { exact: true });
+	const clipped = await shown.evaluate((element) => [
+		element.scrollWidth - element.clientWidth,
+		element.scrollHeight - element.clientHeight
+	]);
+	expect(clipped).toEqual([0, 0]);
 }
 
 async function newStudentPage(browser: Browser, baseURL: string, student: SampleStudent) {
@@ -177,6 +187,7 @@ test('long titles never make a page scroll sideways', async ({ page, browser, ba
 		for (const path of ['/profile', `/sections/${section.id}`]) {
 			await page.goto(path);
 			await expectInHeader(page, fullName);
+			if (width === WIDE_WIDTH) await expectWholeInHeader(page, fullName);
 			await expectFits(page);
 			const panel = await openHeader(page);
 			expect(await panel.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);

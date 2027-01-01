@@ -1,10 +1,9 @@
 import writeExcelFile, { type CellObject } from 'write-excel-file/universal-single-thread';
 import type { m as messages } from '#lib/paraglide/messages.js';
+import { fileNamePart, saveFile } from '#lib/save-file.ts';
 
 export type PasswordListRow = { studentNumber: string; name: string; password: string };
 
-const ADDRESS_LIFETIME_MS = 60_000;
-const NOT_IN_FILE_NAME = /[^\p{L}\p{N}]+/gu;
 const TEXT_FORMAT = '@';
 const COLUMN_WIDTHS = [{ width: 20 }, { width: 40 }, { width: 20 }];
 
@@ -32,10 +31,6 @@ export async function savePasswordList(
 		name: m.student_name(),
 		password: m.student_password()
 	};
-	const address = URL.createObjectURL(await buildPasswordList(headings, rows));
-	const link = document.createElement('a');
-	link.href = address;
-	link.download = m.import_file_name({ name: sectionLabel.replace(NOT_IN_FILE_NAME, '-') });
-	link.click();
-	setTimeout(() => URL.revokeObjectURL(address), ADDRESS_LIFETIME_MS);
+	const fileName = m.import_file_name({ name: fileNamePart(sectionLabel) });
+	saveFile(await buildPasswordList(headings, rows), fileName);
 }

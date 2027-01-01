@@ -42,5 +42,7 @@
 	"files_zoom_in": "Perbesar",
 	"files_zoom_out": "Perkecil",
 	"files_zoom_level": "Perbesaran",
-	"files_page_of": "Halaman {page} dari {total}"
+	"files_page_of": "Halaman {page} dari {total}",
+	"files_viewer_back_assignment": "Kembali ke tugas",
+	"files_viewer_back_materials": "Kembali ke materi"
 }

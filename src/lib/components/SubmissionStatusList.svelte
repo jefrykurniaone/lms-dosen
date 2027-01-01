@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getContext, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -19,13 +20,18 @@
 		onreload: () => Promise<void>;
 	};
 	type Filter = 'all' | SubmissionStatus;
+	type Opened = {
+		lastRead: { assignmentId: string; ownerId: string; address: string } | null;
+	};
 
 	let { sectionId, assignmentId, kind, onreload }: Readonly<Props> = $props();
 
 	const id = $props.id();
 	const session = getSessionState();
+	const opened = getContext<Opened>('opened-section');
 	const ALL = 'all';
 	const FILTER_PARAMETER = 'status' as const;
+	const ROW_PREFIX = 'owner-';
 	const FILTERS: { value: Filter; label: () => string }[] = [
 		{ value: ALL, label: () => m.submissions_filter_all() },
 		{ value: 'submitted', label: () => m.submissions_filter_submitted() },
@@ -66,13 +72,46 @@
 		return wanted === ALL || wanted === status;
 	}
 
-	function choose(wanted: Filter) {
-		const query = wanted === ALL ? '' : (`?${FILTER_PARAMETER}=${wanted}` as const);
-		const address = resolve(`/sections/[sectionId]/assignments/[assignmentId]${query}`, {
+	function queryOf(wanted: Filter) {
+		return wanted === ALL ? '' : (`?${FILTER_PARAMETER}=${wanted}` as const);
+	}
+
+	function listAddress(wanted: Filter, hash: '' | `#${string}` = '') {
+		return resolve(`/sections/[sectionId]/assignments/[assignmentId]${queryOf(wanted)}${hash}`, {
 			sectionId,
 			assignmentId
 		});
-		void goto(address, { replace: true, reset: false });
+	}
+
+	function markRow(ownerId: string): string {
+		const address = listAddress(filter, `#${ROW_PREFIX}${ownerId}`);
+		void goto(address, { replace: true, shallow: true });
+		return address;
+	}
+
+	function marksRow(ownerId: string) {
+		return (article: HTMLElement) => {
+			const mark = (event: MouseEvent) => {
+				if (!(event.target as Element).closest('a')) return;
+				opened.lastRead = { assignmentId, ownerId, address: markRow(ownerId) };
+			};
+			article.addEventListener('click', mark);
+			return () => article.removeEventListener('click', mark);
+		};
+	}
+
+	async function restoreRow() {
+		const marked = location.hash.slice(1);
+		if (!marked.startsWith(ROW_PREFIX)) return;
+		const read = opened.lastRead?.assignmentId === assignmentId ? opened.lastRead : null;
+		opened.lastRead = null;
+		const ownerId = read?.ownerId ?? marked.slice(ROW_PREFIX.length);
+		await tick();
+		const row = document.getElementById(`${ROW_PREFIX}${ownerId}`);
+		if (!row) return;
+		row.scrollIntoView({ block: 'center' });
+		row.focus({ preventScroll: true });
+		if (row.id !== marked) markRow(ownerId);
 	}
 
 	function explain(error: unknown): string {
@@ -114,7 +153,10 @@
 		if (!failure) reloaded = m.submissions_list_reloaded();
 	}
 
-	void read().then((show) => show());
+	void read().then((show) => {
+		show();
+		return restoreRow();
+	});
 </script>
 
 {#snippet facts({ owner, submittedAt, submittedBy, items }: StatusRow)}
@@ -140,8 +182,11 @@
 
 {#snippet entry(row: StatusRow)}
 	<article
+		id="{ROW_PREFIX}{row.owner.id}"
+		tabindex="-1"
 		aria-labelledby="{id}-row-{row.owner.id}"
-		class="flex min-w-0 flex-col items-start gap-2 border-b py-3"
+		class="flex min-w-0 flex-col items-start gap-2 border-b py-3 focus:outline-2 focus:-outline-offset-2 focus:outline-brand"
+		{@attach marksRow(row.owner.id)}
 	>
 		<h4 id="{id}-row-{row.owner.id}" class="max-w-full font-medium wrap-anywhere">
 			{row.owner.name}
@@ -154,7 +199,20 @@
 		<p class={['font-medium', row.status === 'late' && 'text-destructive']}>
 			{STATUS_TEXTS[row.status]()}
 		</p>
+		{#if row.isChangedAfterGrading}
+			<p class="font-medium text-destructive">{m.submissions_row_changed_after_grading()}</p>
+		{/if}
 		{@render facts(row)}
+		<a
+			href={resolve(
+				`/sections/[sectionId]/assignments/[assignmentId]/reading/[ownerId]${queryOf(filter)}`,
+				{ sectionId, assignmentId, ownerId: row.owner.id }
+			)}
+			class="inline-block min-h-6 text-brand underline underline-offset-4"
+			aria-label={m.reading_open_item({ name: row.owner.name })}
+		>
+			{m.reading_open()}
+		</a>
 	</article>
 {/snippet}
 
@@ -167,7 +225,7 @@
 				<Button
 					variant={filter === value ? 'default' : 'outline'}
 					aria-pressed={filter === value}
-					onclick={() => choose(value)}
+					onclick={() => void goto(listAddress(value), { replace: true, reset: false })}
 				>
 					{m.submissions_filter_option({ label: label(), count })}
 				</Button>

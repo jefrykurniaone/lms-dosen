@@ -1,84 +1,57 @@
 <script lang="ts">
-	import DownloadIcon from '@lucide/svelte/icons/download';
-	import type { PDFPageProxy } from 'pdfjs-dist';
-	import { getContext, tick } from 'svelte';
+	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+	import { getContext } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { getSessionState } from '#lib/auth-client.ts';
-	import PdfViewer from '#lib/components/PdfViewer.svelte';
+	import { apiRequest } from '#lib/api-client.ts';
+	import PdfFile from '#lib/components/PdfFile.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { fetchFile, openPages, problemOf, type PdfProblem } from '#lib/pdf-document.ts';
+	import type { AssignmentSummary } from '#lib/server/assignments.ts';
 
-	type View =
-		| { state: 'loading' }
-		| { state: 'ready'; pages: PDFPageProxy[] }
-		| { state: Exclude<PdfProblem, 'signed_out'> };
-
-	const EXPLANATIONS = {
-		not_pdf: () => m.files_viewer_not_pdf(),
-		password: () => m.files_viewer_password(),
-		damaged: () => m.files_viewer_damaged(),
-		unsupported: () => m.files_viewer_unsupported(),
-		failed: () => m.files_viewer_failed()
+	type Opened = {
+		readonly label: string;
+		lastRead: { assignmentId: string; address: string } | null;
 	};
 
-	const opened = getContext<{ readonly label: string }>('opened-section');
-	const session = getSessionState();
+	const opened = getContext<Opened>('opened-section');
 
-	let view = $state.raw<View>({ state: 'loading' });
 	let fileName = $state<string | null>(null);
-	let controller: AbortController | undefined;
+	let isMissing = $state(false);
+	let knownId = $state<string | null>(null);
 
 	const sectionId = $derived(String(page.params.sectionId));
 	const fileId = $derived(String(page.params.fileId));
+	const assignmentId = $derived(page.url.searchParams.get('assignment'));
 	const address = $derived(
 		resolve('/api/sections/[sectionId]/files/[fileId]', { sectionId, fileId })
 	);
 	const heading = $derived.by(() => {
-		if (view.state === 'missing') return m.files_viewer_missing();
+		if (isMissing) return m.files_viewer_missing();
 		return fileName ?? m.files_viewer_unnamed();
 	});
+	const backAddress = $derived.by(() => {
+		if (assignmentId === null) return resolve('/sections/[sectionId]', { sectionId });
+		if (assignmentId !== knownId) {
+			return resolve('/sections/[sectionId]/assignments', { sectionId });
+		}
+		const read = opened.lastRead;
+		if (read?.assignmentId === assignmentId) return read.address;
+		return resolve('/sections/[sectionId]/assignments/[assignmentId]', { sectionId, assignmentId });
+	});
 
-	function fail(error: unknown) {
-		console.error(error);
-		const problem = problemOf(error);
-		if (problem === 'signed_out') session.user = null;
-		else view = { state: problem };
-	}
-
-	async function isStillShown(signal: AbortSignal) {
-		await tick();
-		return !signal.aborted;
-	}
-
-	async function load(path: string, signal: AbortSignal) {
-		view = { state: 'loading' };
-		fileName = null;
-		if (!(await isStillShown(signal))) return;
+	async function verify(section: string, requested: string) {
 		try {
-			const { name, data } = await fetchFile(path, signal);
-			fileName = name;
-			if (!data) {
-				view = { state: 'not_pdf' };
-				return;
-			}
-			const pages = await openPages(data, signal);
-			if (!signal.aborted) view = { state: 'ready', pages };
+			const path = `/api/sections/${section}/assignments`;
+			const { assignments } = await apiRequest<{ assignments: AssignmentSummary[] }>(path);
+			if (assignments.some(({ id }) => id === requested)) knownId = requested;
 		} catch (error) {
-			if (!signal.aborted) fail(error);
+			console.error(error);
 		}
 	}
 
-	function start(path: string) {
-		controller?.abort();
-		controller = new AbortController();
-		void load(path, controller.signal);
-	}
-
 	$effect(() => {
-		start(address);
-		return () => controller?.abort();
+		if (assignmentId !== null) void verify(sectionId, assignmentId);
 	});
 </script>
 
@@ -86,36 +59,14 @@
 	<title>{m.files_viewer_title({ name: heading, section: opened.label })}</title>
 </svelte:head>
 
-{#snippet download()}
-	<Button
-		variant="outline"
-		href={address}
-		download={fileName ?? ''}
-		aria-label={fileName ? m.files_download_named({ name: fileName }) : undefined}
-	>
-		<DownloadIcon aria-hidden="true" />
-		{m.files_download()}
-	</Button>
-{/snippet}
-
 <section>
-	<h2 class="px-4 py-3 font-semibold wrap-anywhere">{heading}</h2>
-	{#if view.state === 'ready'}
-		<PdfViewer pages={view.pages} actions={download} onfail={fail} />
-	{:else if view.state === 'loading'}
-		<div class="flex flex-col items-start gap-3 border-t px-4 py-6">
-			<p role="status" class="text-muted-foreground">{m.files_viewer_loading()}</p>
-			{@render download()}
-		</div>
-	{:else if view.state !== 'missing'}
-		<div role="alert" class="flex flex-col items-start gap-3 border-t px-4 py-6">
-			<p>{EXPLANATIONS[view.state]()}</p>
-			<div class="flex flex-wrap gap-2">
-				{#if view.state === 'failed'}
-					<Button variant="outline" onclick={() => start(address)}>{m.action_retry()}</Button>
-				{/if}
-				{@render download()}
-			</div>
-		</div>
-	{/if}
+	<div class="px-4 pt-2">
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+		<Button variant="link" class="px-0" href={backAddress}>
+			<ArrowLeftIcon aria-hidden="true" />
+			{assignmentId === null ? m.files_viewer_back_materials() : m.files_viewer_back_assignment()}
+		</Button>
+	</div>
+	<h2 class="px-4 pb-3 font-semibold wrap-anywhere">{heading}</h2>
+	<PdfFile {address} bind:fileName bind:isMissing />
 </section>

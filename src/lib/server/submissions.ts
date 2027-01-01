@@ -19,6 +19,7 @@ import {
 import { getDb } from '#lib/server/db/client.ts';
 import { enrollments, users } from '#lib/server/db/schema.ts';
 import { FILE_VIEW, type FileView } from '#lib/server/file-store.ts';
+import { isAnswerGraded } from '#lib/server/score-conditions.ts';
 import { isLate, submissionStateAt, type SubmissionState } from '#lib/server/submission-state.ts';
 import { youtubeLinkOf } from '#lib/youtube-link.ts';
 
@@ -40,7 +41,11 @@ export type OwnSubmission = {
 
 export type SentItem = { fileId: string } | { url: string };
 
-export type SubmissionInput = { revision: number | null; items: SentItem[] };
+export type SubmissionInput = {
+	revision: number | null;
+	groupId?: string | null;
+	items: SentItem[];
+};
 
 export type SubmissionRecord = {
 	kind: AssignmentKind;
@@ -48,10 +53,12 @@ export type SubmissionRecord = {
 	closedAt: Date | null;
 	group: { id: string; name: string; members: { name: string }[] } | null;
 	submission: (Omit<SubmissionView, 'submittedAt' | 'isLate'> & { submittedAt: Date }) | null;
+	isGraded: boolean;
 };
 
 const ITEMS_FIELD = 'items';
 const REVISION_FIELD = 'revision';
+const GROUP_FIELD = 'groupId';
 const REQUIRED = 'required';
 const INVALID = 'invalid';
 
@@ -68,6 +75,12 @@ function readRevision(revision: unknown): number | null {
 	if (revision === null || Number.isSafeInteger(revision)) return revision as number | null;
 	const code = revision === undefined ? REQUIRED : INVALID;
 	throw validationFailed([{ field: REVISION_FIELD, code }]);
+}
+
+function readSeenGroup(groupId: unknown): string | null | undefined {
+	if (groupId === undefined || groupId === null) return groupId;
+	if (typeof groupId === 'string' && groupId !== '') return groupId;
+	throw validationFailed([{ field: GROUP_FIELD, code: INVALID }]);
 }
 
 function readItem(sent: unknown): SentItem | null {
@@ -87,6 +100,7 @@ export function fileIdsOf(items: readonly SentItem[]): string[] {
 export function readSubmissionInput(body: unknown): SubmissionInput {
 	const sent = (body ?? {}) as Record<string, unknown>;
 	const revision = readRevision(sent.revision);
+	const groupId = readSeenGroup(sent.groupId);
 	const code = listProblem(sent.items);
 	if (code) throw validationFailed([{ field: ITEMS_FIELD, code }]);
 	const items = (sent.items as unknown[]).map(readItem);
@@ -98,7 +112,7 @@ export function readSubmissionInput(body: unknown): SubmissionInput {
 		return isRepeated ? [{ field, code: 'duplicate' }] : [];
 	});
 	if (fields.length > 0) throw validationFailed(fields);
-	return { revision, items: items as SentItem[] };
+	return { revision, groupId, items: items as SentItem[] };
 }
 
 export function unavailableItems(
@@ -147,6 +161,12 @@ function itemsOfSubmission(): SQL<SubmissionItem[]> {
 	);
 }
 
+function isRecordGraded(target: AssignmentTarget, studentId: string): SQL<boolean> {
+	const isOwnGraded = isAnswerGraded(target, { studentId });
+	const isGroupGraded = isAnswerGraded(target, { groupId: assignmentGroups.id });
+	return sql`(${isOwnGraded} or ${isGroupGraded})`.mapWith(Boolean);
+}
+
 function selectRecord(target: AssignmentTarget, studentId: string) {
 	const isMembership = and(
 		eq(assignments.kind, 'group'),
@@ -168,7 +188,8 @@ function selectRecord(target: AssignmentTarget, studentId: string) {
 			revision: submissions.revision,
 			submittedAt: submissions.submittedAt,
 			senderName: users.name,
-			items: itemsOfSubmission()
+			items: itemsOfSubmission(),
+			isGraded: isRecordGraded(target, studentId)
 		})
 		.from(assignments)
 		.leftJoin(assignmentGroupMembers, isMembership)
@@ -191,7 +212,7 @@ export async function readSubmission(
 		});
 	}
 	const { kind, dueAt, closedAt, groupId, groupName, members } = row;
-	const { revision, submittedAt, senderName, items } = row;
+	const { revision, submittedAt, senderName, items, isGraded } = row;
 	const isSubmitted = revision !== null && submittedAt !== null && senderName !== null;
 	return {
 		kind,
@@ -200,7 +221,8 @@ export async function readSubmission(
 		group: groupId && groupName ? { id: groupId, name: groupName, members } : null,
 		submission: isSubmitted
 			? { revision, submittedAt, submittedBy: { name: senderName }, items }
-			: null
+			: null,
+		isGraded
 	};
 }
 

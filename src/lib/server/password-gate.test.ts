@@ -77,14 +77,14 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('an account that must change its password', () => {
-	it('is refused by every method of every endpoint in the build', async () => {
-		const requests = ENDPOINT_ROUTES.flatMap((routeId) =>
-			METHODS.map((method) => ({ method, path: addressOf(routeId) }))
-		).filter(({ method, path }) => !OPEN_ENDPOINTS.includes(`${method} ${path}`));
+	it.each(METHODS)('is refused by %s on every endpoint in the build', async (method) => {
+		const paths = ENDPOINT_ROUTES.map(addressOf).filter(
+			(path) => !OPEN_ENDPOINTS.includes(`${method} ${path}`)
+		);
 
 		expect(ENDPOINT_ROUTES).toContain('/api/password-changes');
-		expect(requests.length).toBeGreaterThan(METHODS.length);
-		for (const { method, path } of requests) await expectRefused(method, path);
+		expect(paths.length).toBeGreaterThan(OPEN_ENDPOINTS.length);
+		for (const path of paths) await expectRefused(method, path);
 		expect(await count('sessions')).toBe(1);
 	});
 

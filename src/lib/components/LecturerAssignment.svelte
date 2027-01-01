@@ -20,6 +20,7 @@
 	import { apiRequest, ApiRequestError } from '#lib/api-client.ts';
 	import { failureCode } from '#lib/auth-client.ts';
 	import AssignmentDeleteDialog from '#lib/components/AssignmentDeleteDialog.svelte';
+	import AssignmentScoring from '#lib/components/AssignmentScoring.svelte';
 	import GroupEditor from '#lib/components/GroupEditor.svelte';
 	import SubmissionStatusList from '#lib/components/SubmissionStatusList.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
@@ -45,9 +46,11 @@
 		'name.taken': () => m.groups_name_taken(),
 		'sourceAssignmentId.unavailable': () => m.groups_copy_unavailable(),
 		groups_exist: () => m.groups_copy_exists(),
+		assignment_scored: () => m.groups_copy_scored(),
 		group_not_found: () => m.groups_gone(),
 		student_not_found: () => m.groups_student_gone(),
 		in_use: () => m.groups_in_use(),
+		group_scored: () => m.groups_scored(),
 		assignment_not_grouped: () => m.groups_not_grouped(),
 		assignment_not_found: () => m.assignments_missing(),
 		section_not_found: () => m.section_missing_description(),
@@ -151,6 +154,8 @@
 		found?.find((element) => element !== null)?.focus();
 	}
 </script>
+
+<AssignmentScoring {sectionId} {assignment} />
 
 <div class="flex flex-wrap gap-2 border-t pt-4">
 	<Button

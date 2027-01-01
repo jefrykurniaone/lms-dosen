@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { formatFileSize } from '#lib/file-size.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -10,6 +11,11 @@
 	type Props = { sectionId: string; file: FileView };
 
 	let { sectionId, file }: Readonly<Props> = $props();
+
+	const query = $derived.by(() => {
+		const { assignmentId } = page.params;
+		return assignmentId ? (`?assignment=${assignmentId}` as const) : '';
+	});
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -17,7 +23,10 @@
 		<p class="wrap-anywhere">
 			{#if file.format === 'pdf'}
 				<a
-					href={resolve('/sections/[sectionId]/files/[fileId]', { sectionId, fileId: file.id })}
+					href={resolve(`/sections/[sectionId]/files/[fileId]${query}`, {
+						sectionId,
+						fileId: file.id
+					})}
 					class="inline-block min-h-6 text-brand underline underline-offset-4"
 				>
 					{file.name}
