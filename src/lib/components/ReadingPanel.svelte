@@ -16,6 +16,7 @@
 	import { formatHundredths, type ParsedHundredths } from '#lib/scoring/score-text.ts';
 	import type { StatusRow } from '#lib/server/submission-status.ts';
 	import type { SubmissionItem } from '#lib/server/submissions.ts';
+	import { itemKeyOf } from '#lib/submission-item-key.ts';
 	import { formatWib } from '#lib/wib-time.ts';
 
 	type Props = {
@@ -227,7 +228,7 @@
 
 {#snippet parts()}
 	<div role="group" aria-label={m.reading_items_label()} class="flex flex-wrap gap-2 px-4 py-2">
-		{#each row.items as part, index (index)}
+		{#each row.items as part, index (itemKeyOf(row.items, part, index))}
 			<Button
 				variant={index === itemIndex ? 'default' : 'outline'}
 				aria-pressed={index === itemIndex}
