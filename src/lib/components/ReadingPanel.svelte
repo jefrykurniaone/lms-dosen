@@ -180,6 +180,7 @@
 {#snippet step(target: StatusRow | undefined, label: string, isForward: boolean)}
 	<Button
 		variant="outline"
+		size={isInline ? 'sm' : 'default'}
 		aria-disabled={!target}
 		class="aria-disabled:opacity-50"
 		onclick={(event: MouseEvent) => target && onmove(target, event)}
