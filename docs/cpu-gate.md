@@ -337,4 +337,16 @@ For each operation the script prints what it prints for [files](#read-the-result
 
 ### Results
 
-Not measured yet.
+#### 2027-01-01, test environment: all three operations passed
+
+Measured at commit 7adefd5, on a Kelas with 100 students and 12 published assessments, every score filled in.
+
+| Operation            | Answered   | Recorded | p50 of the recorded | p99 of the recorded | Recorded above 8 ms | Slowest recorded | Verdict |
+| -------------------- | ---------- | -------- | ------------------- | ------------------- | ------------------- | ---------------- | ------- |
+| Open the score table | 100 of 100 | 100      | 3.88 ms             | 6.95 ms             | 0                   | 7.26 ms          | `PASS`  |
+| Save one score       | 100 of 100 | 98       | 3.15 ms             | 7.39 ms             | 0                   | 7.39 ms          | `PASS`  |
+| Open own scores      | 100 of 100 | 99       | 3.15 ms             | 7.45 ms             | 0                   | 7.45 ms          | `PASS`  |
+
+The windows were 02:35 to 02:41, 02:45 to 02:51 and 02:55 to 03:01 UTC. The CPU time of the 3 unrecorded requests is unknown. The slowest ones are within 1 ms of the threshold, so measure again after a change that adds work to these addresses, or for a Kelas much larger than 100 students.
+
+After the cleaning, all 28 tables had the row counts from before the preparation.
