@@ -13,6 +13,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import {
+		keyOf,
 		ScoreQueue,
 		shownScoreOf,
 		type QueuedScore,
@@ -118,7 +119,7 @@
 		const text = value === null ? m.scores_empty_value() : formatHundredths(value, getLocale());
 		await load();
 		const message = m.scores_target_gone({ ...names, value: text });
-		toast.error(message, { duration: Number.POSITIVE_INFINITY });
+		toast.error(message, { duration: Number.POSITIVE_INFINITY, id: keyOf(target) });
 	}
 
 	async function fetchReading() {

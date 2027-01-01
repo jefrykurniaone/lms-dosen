@@ -14,6 +14,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import {
+		keyOf,
 		ScoreQueue,
 		type QueuedScore,
 		type QueuedScores,
@@ -91,7 +92,8 @@
 		const text = value === null ? m.scores_empty_value() : formatHundredths(value, getLocale());
 		const explain = code === 'group_changed' ? m.scores_group_changed : m.scores_target_gone;
 		await load();
-		toast.error(explain({ ...names, value: text }), { duration: Number.POSITIVE_INFINITY });
+		const message = explain({ ...names, value: text });
+		toast.error(message, { duration: Number.POSITIVE_INFINITY, id: keyOf(target) });
 	}
 
 	async function fetchScores(address: string) {

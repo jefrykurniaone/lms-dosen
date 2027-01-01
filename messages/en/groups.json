@@ -32,6 +32,7 @@
 	"groups_move_score_gets": "Their score becomes {score}.",
 	"groups_move_score_empties": "Their score becomes empty.",
 	"groups_move_score_stays": "They have an individual score of {score}, so their score stays.",
+	"groups_move_score_overrides": "Their score stays {score} as an individual score and does not follow the group score.",
 	"groups_move_confirm": "Move",
 	"groups_remove_confirm": "Remove",
 	"groups_moved": "{name}: {group}.",

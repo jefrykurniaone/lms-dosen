@@ -129,8 +129,10 @@
 	function scoreWarning(studentId: string, from: string, to: string): string {
 		const before = groupOf(from)?.score ?? null;
 		const after = groupOf(to)?.score ?? null;
-		if (before === null && after === null) return '';
 		const own = roster.ownScores[studentId];
+		if (own !== undefined && to && after === null)
+			return m.groups_move_score_overrides({ score: scoreText(own) });
+		if (before === null && after === null) return '';
 		if (own !== undefined) return m.groups_move_score_stays({ score: scoreText(own) });
 		if (before === after) return '';
 		if (after === null) return m.groups_move_score_empties();

@@ -35,8 +35,11 @@ type Field = keyof AssessmentInput | 'isPublished';
 
 const FOUND = { found: sql`1` };
 const NAME_FIELD = 'name';
-const INPUT_FIELDS: Field[] = [NAME_FIELD, 'componentId', 'hasRubric', 'assignmentId'];
-const CHANGE_FIELDS: Field[] = [NAME_FIELD, 'componentId', 'hasRubric', 'isPublished'];
+const COMPONENT_FIELD = 'componentId';
+const RUBRIC_FIELD = 'hasRubric';
+const ASSIGNMENT_FIELD = 'assignmentId';
+const INPUT_FIELDS: Field[] = [NAME_FIELD, COMPONENT_FIELD, RUBRIC_FIELD, ASSIGNMENT_FIELD];
+const CHANGE_FIELDS: Field[] = [NAME_FIELD, COMPONENT_FIELD, RUBRIC_FIELD, 'isPublished'];
 
 function problemOf(field: Field, value: unknown, isValid: boolean): ApiErrorField[] {
 	if (isValid) return [];
@@ -49,10 +52,10 @@ function isId(value: unknown): boolean {
 
 const PROBLEMS: Record<Field, (value: unknown) => ApiErrorField[]> = {
 	name: (value) => nameProblem(value),
-	componentId: (value) => problemOf('componentId', value, isId(value)),
-	hasRubric: (value) => problemOf('hasRubric', value, typeof value === 'boolean'),
+	componentId: (value) => problemOf(COMPONENT_FIELD, value, isId(value)),
+	hasRubric: (value) => problemOf(RUBRIC_FIELD, value, typeof value === 'boolean'),
 	isPublished: (value) => problemOf('isPublished', value, typeof value === 'boolean'),
-	assignmentId: (value) => problemOf('assignmentId', value, value === null || isId(value))
+	assignmentId: (value) => problemOf(ASSIGNMENT_FIELD, value, value === null || isId(value))
 };
 
 function readFields(sent: Record<string, unknown>, fields: Field[]): Record<string, unknown> {
@@ -155,11 +158,11 @@ async function creationRefusalOf(sectionId: string, input: AssessmentInput) {
 		.select(FOUND)
 		.from(gradingComponents)
 		.where(isComponentOf(componentId, sectionId));
-	if (component.length === 0) return unavailable('componentId');
+	if (component.length === 0) return unavailable(COMPONENT_FIELD);
 	if (assignmentId === null) return assessmentLinked();
 	const isOfSection = and(eq(assignments.id, assignmentId), eq(assignments.sectionId, sectionId));
 	const assignment = await db.select(FOUND).from(assignments).where(isOfSection);
-	return assignment.length === 0 ? unavailable('assignmentId') : assessmentLinked();
+	return assignment.length === 0 ? unavailable(ASSIGNMENT_FIELD) : assessmentLinked();
 }
 
 export async function createAssessment(
@@ -208,6 +211,6 @@ export async function changeAssessment(
 		getDb().update(assessments).set(change).where(condition).returning({ id: assessments.id })
 	);
 	const changed = await findAssessment(sectionId, assessmentId);
-	if (written.length === 0) throw unavailable('componentId');
+	if (written.length === 0) throw unavailable(COMPONENT_FIELD);
 	return changed;
 }

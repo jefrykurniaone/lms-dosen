@@ -43,7 +43,6 @@
 	let failure = $state('');
 
 	const isUnlink = $derived(props.change === 'unlink');
-	const shouldCheck = $derived(isUnlink && props.assignment.kind === 'individual');
 	const offered = $derived(
 		props.scheme.components
 			.flatMap(({ assessments }) => assessments)
@@ -51,6 +50,10 @@
 	);
 	const selected = $derived(offered.find((other) => other.id === choice) ?? offered[0]);
 	const hasNoChoice = $derived(!isUnlink && !selected);
+	const shouldCheck = $derived(props.assignment.kind === 'individual' && !hasNoChoice);
+	const unlocks = $derived(
+		isUnlink ? m.assessments_link_remove_unlocks() : m.assessments_link_replace_unlocks()
+	);
 	const isReady = $derived(!shouldCheck || isScored !== null);
 	const label = $derived(isUnlink ? m.assessments_link_remove() : m.assessments_link_replace());
 	const pendingLabel = $derived(isUnlink ? m.assessments_link_removing() : m.action_saving());
@@ -160,7 +163,7 @@
 			{#if !isUnlink}{@render choices()}{/if}
 			<div role="status" class="font-medium empty:hidden">
 				{#if isScored}
-					<p>{m.assessments_link_remove_unlocks()}</p>
+					<p>{unlocks}</p>
 				{:else if !isReady && !isUnchecked}
 					<p>{m.assessments_link_checking()}</p>
 				{/if}

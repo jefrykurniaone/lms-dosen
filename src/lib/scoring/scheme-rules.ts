@@ -36,6 +36,7 @@ const COMPONENTS_FIELD = 'components';
 const RUBRIC_FIELD = 'rubricMinimums';
 const LETTERS_FIELD = 'letterGrades';
 const LOWEST_WEIGHT = 1;
+const REQUIRED = 'required';
 
 function nameKeyOf(name: string): string {
 	return name
@@ -50,7 +51,7 @@ function nameCodes(rows: readonly { name: string }[]): Code[] {
 	const keys = rows.map(({ name }) => nameKeyOf(name));
 	return rows.map(({ name }, index) => {
 		const key = nameKeyOf(name);
-		if (key === '') return 'required';
+		if (key === '') return REQUIRED;
 		if (name.trim().length > MAXIMUM_SCHEME_NAME_LENGTH) return 'too_long';
 		return keys.indexOf(key) < index ? 'duplicate' : null;
 	});
@@ -65,7 +66,7 @@ function idCodes(ids: readonly (string | null)[]): Code[] {
 }
 
 function numberCode(value: number | null, lowest: number, highest: number): Code {
-	if (value === null) return 'required';
+	if (value === null) return REQUIRED;
 	if (!Number.isInteger(value)) return 'invalid';
 	return value < lowest || value > highest ? 'out_of_range' : null;
 }
@@ -83,7 +84,7 @@ function componentProblems(components: SchemeDraft['components']): SchemeProblem
 		...problem(`${COMPONENTS_FIELD}.${index}.name`, names[index]),
 		...problem(`${COMPONENTS_FIELD}.${index}.weight`, weights[index])
 	]);
-	if (components.length === 0) return problem(COMPONENTS_FIELD, 'required');
+	if (components.length === 0) return problem(COMPONENTS_FIELD, REQUIRED);
 	if (weights.some((code) => code !== null)) return ofRows;
 	const total = components.reduce((sum, { weight }) => sum + (weight ?? 0), 0);
 	return [...ofRows, ...problem(COMPONENTS_FIELD, total === FULL_WEIGHT ? null : 'not_full')];
@@ -118,7 +119,7 @@ function rubricProblems(minimums: SchemeDraft['rubricMinimums']): SchemeProblem[
 }
 
 function letterProblems(letters: SchemeDraft['letterGrades']): SchemeProblem[] {
-	if (letters.length === 0) return problem(LETTERS_FIELD, 'required');
+	if (letters.length === 0) return problem(LETTERS_FIELD, REQUIRED);
 	const names = nameCodes(letters);
 	return letters.flatMap(({ minimum }, index) => {
 		const previous = letters[index - 1]?.minimum ?? null;

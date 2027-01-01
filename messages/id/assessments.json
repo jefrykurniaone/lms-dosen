@@ -66,6 +66,7 @@
 	"assessments_link_remove_question": "Lepas {title} dari Nilai?",
 	"assessments_link_remove_warning": "Hanya tautan di Kelas ini yang hilang. Penilaian {name} beserta nilainya tetap ada.",
 	"assessments_link_remove_unlocks": "Tugas ini sudah dinilai. Kuncinya ikut lepas, jadi jawaban yang terlambat atau belum ada bisa dikumpulkan lagi.",
+	"assessments_link_replace_unlocks": "Tugas ini sudah dinilai. Jawaban yang terlambat atau belum ada bisa dikumpulkan lagi sampai dinilai di penilaian yang baru.",
 	"assessments_link_replace_scored": "Tautan tugas kelompok tidak bisa diganti selama Kelas ini punya nilai di penilaian yang lama atau yang baru. Kosongkan dulu nilainya.",
 	"assessments_link_remove_scored": "Tautan tugas kelompok tidak bisa dilepas selama Kelas ini punya nilai di penilaiannya. Kosongkan dulu nilainya.",
 	"assessments_link_checking": "Memeriksa nilai tugas…",

@@ -32,6 +32,7 @@
 	"groups_move_score_gets": "Nilainya menjadi {score}.",
 	"groups_move_score_empties": "Nilainya menjadi kosong.",
 	"groups_move_score_stays": "Ia punya nilai khusus {score}, jadi nilainya tetap.",
+	"groups_move_score_overrides": "Nilainya tetap {score} sebagai nilai khusus, dan tidak mengikuti nilai kelompok.",
 	"groups_move_confirm": "Pindahkan",
 	"groups_remove_confirm": "Keluarkan",
 	"groups_moved": "{name}: {group}.",
