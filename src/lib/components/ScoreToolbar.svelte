@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { getContext, onDestroy } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import * as Tabs from '#lib/components/ui/tabs/index.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { fileNamePart, saveFile } from '#lib/save-file.ts';
 	import type { QueuedScore, QueuedScores, ScoreControls } from '#lib/scoring/score-queue.ts';
 	import { namesOf, type ScoreSheet } from '#lib/scoring/score-sheet.ts';
 	import { formatHundredths } from '#lib/scoring/score-text.ts';
@@ -35,6 +38,8 @@
 	}: Props = $props();
 
 	const id = $props.id();
+	const EXPORT_TOAST = 'score-export';
+	const opened = getContext<{ readonly label: string }>('opened-section');
 	const FAILURES: Record<string, () => string> = {
 		network_error: () => m.failure_network(),
 		section_not_found: () => m.section_missing_description(),
@@ -44,6 +49,8 @@
 	let isReloading = $state(false);
 	let hasReloaded = $state(false);
 	let outcomeBefore = $state.raw<QueuedScore | null>(null);
+	let isExporting = $state(false);
+	let isGone = false;
 
 	const hasRemoved = $derived(sheet.students.some(({ status }) => status === 'removed'));
 	const failures = $derived([...queued.values()].flatMap(({ failure }) => failure ?? []));
@@ -74,6 +81,43 @@
 		}
 		isReloading = false;
 	}
+
+	function showExportFailure(text: string) {
+		toast.error(text, { duration: Number.POSITIVE_INFINITY, id: EXPORT_TOAST });
+	}
+
+	async function saveWorkbook(sectionLabel: string) {
+		const { buildScoreWorkbook } = await import('#lib/scoring/score-workbook.ts');
+		const workbook = await buildScoreWorkbook(sheet, {
+			sheetName: m.export_sheet_name(),
+			studentNumber: m.student_number(),
+			studentName: m.student_name(),
+			componentScore: ({ name, weight }) =>
+				m.export_component_score({ name, weight: formatHundredths(weight, getLocale()) }),
+			finalScore: m.scores_final_score(),
+			letterGrade: m.scores_letter_grade()
+		});
+		saveFile(workbook, m.export_file_name({ name: fileNamePart(sectionLabel) }));
+	}
+
+	async function exportScores() {
+		if (isExporting) return;
+		isExporting = true;
+		const sectionLabel = opened.label;
+		try {
+			const isSaved = await controls.queue.settled();
+			if (isGone) return;
+			if (!isSaved) return showExportFailure(m.export_unsaved({ reason }));
+			toast.dismiss(EXPORT_TOAST);
+			await saveWorkbook(sectionLabel);
+		} catch {
+			showExportFailure(m.export_failed());
+		} finally {
+			isExporting = false;
+		}
+	}
+
+	onDestroy(() => (isGone = true));
 </script>
 
 <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-2">
@@ -112,6 +156,14 @@
 			onclick={reload}
 		>
 			{m.scores_reload()}
+		</Button>
+		<Button
+			variant="outline"
+			aria-disabled={isExporting}
+			class="aria-disabled:opacity-70"
+			onclick={exportScores}
+		>
+			{m.export_button()}
 		</Button>
 	</div>
 </div>
