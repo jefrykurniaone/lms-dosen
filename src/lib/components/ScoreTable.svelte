@@ -148,11 +148,12 @@
 		returnTo = null;
 	}
 
+	let wasPhone = phone.current;
 	$effect.pre(() => {
-		void phone.current;
-		untrack(() => {
-			if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-		});
+		if (phone.current === wasPhone) return;
+		wasPhone = phone.current;
+		const focused = document.activeElement;
+		if (focused instanceof HTMLInputElement) untrack(() => focused.blur());
 	});
 
 	$effect(() => {

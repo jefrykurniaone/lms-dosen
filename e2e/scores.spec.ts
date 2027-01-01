@@ -112,6 +112,8 @@ test('forty scores are typed with the keyboard only', async ({ page }) => {
 	await expect(cell(page, 'Kuis 1', second)).toHaveValue('51,5');
 	await page.keyboard.press('ArrowUp');
 	await expect(cell(page, 'Kuis 1', first)).toBeFocused();
+	await page.screenshot({ fullPage: true });
+	await expect(cell(page, 'Kuis 1', first)).toBeFocused();
 	const { scores } = await readScores(page, section.id);
 	expect(scores[assessments[0]!.id]?.[second.id]).toBe(5150);
 	await expectReloadAnnounced(page, cell(page, 'Kuis 1', first));
