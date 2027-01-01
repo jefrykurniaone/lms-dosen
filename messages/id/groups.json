@@ -50,6 +50,7 @@
 	"groups_copy_pending": "Menyalin…",
 	"groups_copy_exists": "Tugas ini sudah punya kelompok.",
 	"groups_copy_unavailable": "Tugas sumber itu tidak bisa dipakai lagi.",
+	"groups_copy_scored": "Tugas ini sudah punya nilai, jadi kelompok tidak bisa disalin. Kosongkan dulu nilainya, salin kelompoknya, lalu isi nilainya lagi.",
 	"groups_copied": "Kelompok disalin: {count}.",
 	"groups_copied_skipped": "Dilewati karena sudah dikeluarkan dari Kelas: {skipped} mahasiswa."
 }

@@ -46,6 +46,7 @@
 		'name.taken': () => m.groups_name_taken(),
 		'sourceAssignmentId.unavailable': () => m.groups_copy_unavailable(),
 		groups_exist: () => m.groups_copy_exists(),
+		assignment_scored: () => m.groups_copy_scored(),
 		group_not_found: () => m.groups_gone(),
 		student_not_found: () => m.groups_student_gone(),
 		in_use: () => m.groups_in_use(),

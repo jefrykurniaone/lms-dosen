@@ -50,6 +50,7 @@
 	"groups_copy_pending": "Copying…",
 	"groups_copy_exists": "This assignment already has groups.",
 	"groups_copy_unavailable": "That source assignment can no longer be used.",
+	"groups_copy_scored": "This assignment already has scores, so the groups cannot be copied. Empty the scores first, copy the groups, then enter the scores again.",
 	"groups_copied": "Groups copied: {count}.",
 	"groups_copied_skipped": "Skipped because they were removed from the class: {skipped}."
 }
