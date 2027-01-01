@@ -35,8 +35,9 @@ type Field = keyof AssessmentInput | 'isPublished';
 
 const FOUND = { found: sql`1` };
 const NAME_FIELD = 'name';
-const INPUT_FIELDS: Field[] = [NAME_FIELD, 'componentId', 'hasRubric', 'assignmentId'];
-const CHANGE_FIELDS: Field[] = [NAME_FIELD, 'componentId', 'hasRubric', 'isPublished'];
+const COMPONENT_FIELD = 'componentId';
+const INPUT_FIELDS: Field[] = [NAME_FIELD, COMPONENT_FIELD, 'hasRubric', 'assignmentId'];
+const CHANGE_FIELDS: Field[] = [NAME_FIELD, COMPONENT_FIELD, 'hasRubric', 'isPublished'];
 
 function problemOf(field: Field, value: unknown, isValid: boolean): ApiErrorField[] {
 	if (isValid) return [];
@@ -49,7 +50,7 @@ function isId(value: unknown): boolean {
 
 const PROBLEMS: Record<Field, (value: unknown) => ApiErrorField[]> = {
 	name: (value) => nameProblem(value),
-	componentId: (value) => problemOf('componentId', value, isId(value)),
+	componentId: (value) => problemOf(COMPONENT_FIELD, value, isId(value)),
 	hasRubric: (value) => problemOf('hasRubric', value, typeof value === 'boolean'),
 	isPublished: (value) => problemOf('isPublished', value, typeof value === 'boolean'),
 	assignmentId: (value) => problemOf('assignmentId', value, value === null || isId(value))
@@ -155,7 +156,7 @@ async function creationRefusalOf(sectionId: string, input: AssessmentInput) {
 		.select(FOUND)
 		.from(gradingComponents)
 		.where(isComponentOf(componentId, sectionId));
-	if (component.length === 0) return unavailable('componentId');
+	if (component.length === 0) return unavailable(COMPONENT_FIELD);
 	if (assignmentId === null) return assessmentLinked();
 	const isOfSection = and(eq(assignments.id, assignmentId), eq(assignments.sectionId, sectionId));
 	const assignment = await db.select(FOUND).from(assignments).where(isOfSection);
@@ -208,6 +209,6 @@ export async function changeAssessment(
 		getDb().update(assessments).set(change).where(condition).returning({ id: assessments.id })
 	);
 	const changed = await findAssessment(sectionId, assessmentId);
-	if (written.length === 0) throw unavailable('componentId');
+	if (written.length === 0) throw unavailable(COMPONENT_FIELD);
 	return changed;
 }

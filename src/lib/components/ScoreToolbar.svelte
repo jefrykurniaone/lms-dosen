@@ -35,7 +35,7 @@
 		shouldShowRemoved = $bindable(),
 		shownCount,
 		totalCount
-	}: Props = $props();
+	}: Readonly<Props> = $props();
 
 	const id = $props.id();
 	const EXPORT_TOAST = 'score-export';
