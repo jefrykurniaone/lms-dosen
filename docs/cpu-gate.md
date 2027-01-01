@@ -2,7 +2,7 @@
 
 The free plan stops a request that uses too much CPU time (Error 1102). Before more features are built, sign-in and session check are measured on the real Cloudflare servers.
 
-File upload and download have a rule of their own, in [File upload and download](#file-upload-and-download). Everything before that section is about sign-in and session check.
+File upload and download have a rule of their own, in [File upload and download](#file-upload-and-download), and so do [the three score addresses](#scores). Everything before those sections is about sign-in and session check.
 
 ## Threshold
 
@@ -239,3 +239,102 @@ Measured at commit 1b3b4ea with one lecturer account. No file was larger or smal
 The windows were 12:30 to 12:44 and 12:50 to 12:59 UTC. Of the uploads, 8 were above 10 ms, the limit of the free plan. Cloudflare stopped none of them, and all 100 files were stored. That is no promise that it never will.
 
 The body is handed to R2 as it arrives, and no code of the app reads it. How much of the time belongs to the size of the file, and how much to the checks and queries around it, was not measured.
+
+## Scores
+
+The score table of a Kelas with 100 students, saving one score and a student's own scores are measured on a Kelas made for this and removed afterwards. `scripts/sample-class.ts` makes it and `scripts/measure-scores.ts` measures it.
+
+### Rule
+
+Set by the owner on 2026-12-31. The three operations are judged apart, and each passes only when all of these hold:
+
+- 100 requests were sent and all got the expected answer,
+- Cloudflare stopped none of them,
+- at least **95** are recorded in the analytics, and
+- at most **2** of the recorded ones are above **8 ms** of CPU time.
+
+It is the rule for [files](#file-upload-and-download), applied by the same code in `scripts/file-cpu-verdict.ts`. No option changes it. With fewer than 95 recorded, or with other traffic, there is no verdict, and no verdict is not a pass.
+
+### Method
+
+| Operation            | Request                                                                       | Answer that counts                    |
+| -------------------- | ----------------------------------------------------------------------------- | ------------------------------------- |
+| Open the score table | `GET /api/sections/{sectionId}/scores`                                        | 200 with 100 students, 12 assessments |
+| Save one score       | `PUT /api/sections/{sectionId}/assessments/{assessmentId}/scores/{studentId}` | 200 with the number that was sent     |
+| Open own scores      | `GET /api/sections/{sectionId}/scores/mine`, signed in as a student           | 200 with 12 assessments               |
+
+The number saved differs in every request, so each one also writes to the history of the score.
+
+The measurement script:
+
+1. Reads the file that the preparation wrote, and stops if it does not list 100 students and 12 assessments.
+2. Runs one analytics query, signs in as the lecturer and as one student, and reads both score addresses once. It stops if the Kelas itself does not have 100 students and 12 assessments, or if the deployed app has no `scores/mine`.
+3. Sends each operation 100 times, one request every 3 seconds, in a window of its own that starts on a 5-minute boundary.
+4. Reads the analytics of each window as for sign-in, then signs the lecturer out after the last window has ended.
+
+Both scripts accept only the test environment, `https://lms-dosen-uji.<subdomain>.workers.dev`, and refuse production and every other address. The preparation also accepts `localhost` and `127.0.0.1`, to try it on a local server.
+
+### Run it
+
+Needed:
+
+- The test environment, deployed with all migrations ([deploy.md](deploy.md#test-environment)), with a lecturer account that has a password.
+- The analytics token described in [Run it](#run-it) above, and a `cf` login that may write to the database `lms-dosen-uji`.
+- One checkout for all three steps, because they share the folder `.scratch/sample-class/`. Git ignores it.
+- No other traffic to the Worker while it measures.
+
+**1. Count the rows**, to compare after the cleaning:
+
+```bash
+count_sql="select (select count(*) from accounts) as accounts, (select count(*) from assessment_links) as assessment_links, (select count(*) from assessments) as assessments, (select count(*) from assignment_attachments) as assignment_attachments, (select count(*) from assignment_group_members) as assignment_group_members, (select count(*) from assignment_groups) as assignment_groups, (select count(*) from assignments) as assignments, (select count(*) from courses) as courses, (select count(*) from d1_migrations) as d1_migrations, (select count(*) from enrollments) as enrollments, (select count(*) from file_upload_counts) as file_upload_counts, (select count(*) from files) as files, (select count(*) from grading_components) as grading_components, (select count(*) from grading_schemes) as grading_schemes, (select count(*) from group_scores) as group_scores, (select count(*) from materials) as materials, (select count(*) from programs) as programs, (select count(*) from score_changes) as score_changes, (select count(*) from scores) as scores, (select count(*) from sections) as sections, (select count(*) from sessions) as sessions, (select count(*) from setup_links) as setup_links, (select count(*) from student_import_batches) as student_import_batches, (select count(*) from submission_items) as submission_items, (select count(*) from submissions) as submissions, (select count(*) from terms) as terms, (select count(*) from users) as users, (select count(*) from verifications) as verifications"
+npx cf d1 raw <database id of lms-dosen-uji> --sql "$count_sql"
+```
+
+**2. Prepare:**
+
+```bash
+read -rs MEASURE_PASSWORD && export MEASURE_PASSWORD    # the lecturer's password
+
+node scripts/sample-class.ts \
+  --origin https://lms-dosen-uji.<subdomain>.workers.dev \
+  --username <username>
+```
+
+It uses the API of the app only and makes a program, a course, the term 2098 (odd) unless it exists, a Kelas, 100 invented students, the grading scheme, 12 published assessments, one of them linked to a group assignment with 20 groups, and a score for everyone. That is about 1,400 requests, one at a time.
+
+It writes `sample-class.json`, with the ids made and the password of one student, and `remove-sample-class.sql`. It runs no SQL. When it stops halfway, it says what is still to do: **run the same command again**. Clean up only after a run that finished, because the ids of the step that broke off may be missing.
+
+**3. Measure:**
+
+```bash
+read -rs analytics_token                                # the analytics token
+
+CLOUDFLARE_API_TOKEN="$analytics_token" CLOUDFLARE_ACCOUNT_ID=<account id> \
+  node scripts/measure-scores.ts \
+  --origin https://lms-dosen-uji.<subdomain>.workers.dev \
+  --worker lms-dosen-uji \
+  --username <username>
+
+unset MEASURE_PASSWORD analytics_token
+```
+
+Sending takes 15 minutes. With the waits for the windows and the analytics, a run takes at most about 47 minutes.
+
+**4. Clean up.** Read the file first. It deletes only rows of the ids in `sample-class.json`, and the rows that hang from them, such as the score history and the student's sessions. `cf` sends the statements as one batch.
+
+```bash
+cat .scratch/sample-class/remove-sample-class.sql
+npx cf d1 raw <database id of lms-dosen-uji> --sql "$(cat .scratch/sample-class/remove-sample-class.sql)"
+npx cf d1 raw <database id of lms-dosen-uji> --sql "$count_sql"    # the same counts as in step 1
+rm -r .scratch/sample-class                             # holds a password
+```
+
+**The lecturer's sign-ins.** The SQL removes no session of the lecturer. Both scripts sign out at the end instead, and each prints how many rows its sign-ins leave behind. A run that was killed, or a sign-out that failed, leaves one row in `sessions` per run, which expires after 7 days. Your own sign-ins between the two counts, in a browser for example, add rows to `sessions` too.
+
+### Read the result
+
+For each operation the script prints what it prints for [files](#read-the-result-1). It ends with `Score CPU gate:`, which is `FAIL` when one operation failed, otherwise `NO VERDICT` when one has no verdict. The exit code is 0 for `PASS` and 1 for everything else. A run that stops before sending prints why, and `NO VERDICT`.
+
+### Results
+
+Not measured yet.
