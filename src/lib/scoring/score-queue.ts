@@ -39,7 +39,7 @@ export type ScoreQueueOptions = {
 export type ScoreControls = {
 	sectionId: string;
 	queue: ScoreQueue;
-	reload: () => Promise<void>;
+	reload: () => Promise<boolean>;
 	inputId: (position: CellPosition) => string;
 	focusCell: (position: CellPosition) => Promise<void>;
 	activate: (position: CellPosition) => void;

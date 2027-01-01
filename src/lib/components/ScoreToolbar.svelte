@@ -42,13 +42,18 @@
 	};
 
 	let isReloading = $state(false);
+	let hasReloaded = $state(false);
+	let outcomeBefore = $state.raw<QueuedScore | null>(null);
 
 	const hasRemoved = $derived(sheet.students.some(({ status }) => status === 'removed'));
 	const failures = $derived([...queued.values()].flatMap(({ failure }) => failure ?? []));
 	const isSaving = $derived(failures.length < queued.size);
 	const reason = $derived((FAILURES[failures.at(-1) ?? ''] ?? m.failure_unexpected)());
 
-	const announcement = $derived(outcome ? textOf(outcome) : '');
+	const reloadText = $derived(hasReloaded ? m.scores_reloaded() : '');
+	const announcement = $derived(
+		outcome && outcome !== outcomeBefore ? textOf(outcome) : reloadText
+	);
 
 	function textOf({ target, value, failure }: QueuedScore): string {
 		const names = namesOf(sheet, target);
@@ -61,7 +66,12 @@
 	async function reload() {
 		if (isReloading) return;
 		isReloading = true;
-		await controls.reload();
+		hasReloaded = false;
+		outcomeBefore = outcome;
+		if (await controls.reload()) {
+			hasReloaded = true;
+			outcomeBefore = outcome;
+		}
 		isReloading = false;
 	}
 </script>

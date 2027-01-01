@@ -35,7 +35,7 @@
 		outcome: QueuedScore | null;
 		ondraft: (inputId: string, isDraft: boolean) => void;
 		onedit: (assessment: AssessmentColumn, returnTo: string) => void;
-		onreload: () => Promise<void>;
+		onreload: () => Promise<boolean>;
 	};
 	type Detail = { studentId: string; assessmentId: string | null };
 

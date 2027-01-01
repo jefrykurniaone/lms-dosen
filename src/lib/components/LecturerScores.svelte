@@ -104,20 +104,22 @@
 		return { latest, listed: answer.assignments };
 	}
 
-	async function load() {
+	async function load(): Promise<boolean> {
 		loads += 1;
 		const turn = loads;
 		try {
 			const { latest, listed } = await fetchScores(base);
-			if (turn !== loads) return;
+			if (turn !== loads) return false;
 			sheet = latest;
 			assignments = listed;
 			isLoaded = true;
 			hasFailed = false;
+			return true;
 		} catch (error) {
 			const hasEnded = failureCode(error) === 'unauthenticated';
 			if (hasEnded && !isAtRisk) session.user = null;
 			if (turn === loads) hasFailed = true;
+			return false;
 		}
 	}
 
@@ -251,7 +253,7 @@
 			scheme={sheet.scheme}
 			parallelSections={sheet.parallelSections}
 			{...opening}
-			onchanged={load}
+			onchanged={async () => void (await load())}
 		/>
 	{/if}
 {/key}

@@ -51,6 +51,33 @@ async function chooseOnPhone(page: Page, assessment: string) {
 	if (await choice.isVisible()) await choice.selectOption(assessment);
 }
 
+async function expectReloadAnnounced(page: Page, input: Locator) {
+	const reload = page.getByRole('button', { name: 'Muat ulang', exact: true });
+	const reloaded = describedBy(page, 'Nilai sudah dimuat ulang.');
+	const scoresAddress = '**/api/sections/*/scores';
+	await reload.press('Enter');
+	await expect(reloaded).toBeVisible();
+
+	const held = Promise.withResolvers<void>();
+	await page.route(scoresAddress, async (route) => {
+		await held.promise;
+		await route.abort();
+	});
+	await reload.press('Enter');
+	await expect(reloaded).toHaveCount(0);
+	held.resolve();
+	await expect(describedBy(page, 'Nilai gagal dimuat.')).toBeVisible();
+	await expect(reloaded).toHaveCount(0);
+
+	await page.unroute(scoresAddress);
+	await reload.press('Enter');
+	await expect(reloaded).toBeVisible();
+	await input.fill('60');
+	await input.press('Enter');
+	await expect(page.getByText('Kuis 1: 60 tersimpan.')).toBeVisible();
+	await expect(reloaded).toHaveCount(0);
+}
+
 test('forty scores are typed with the keyboard only', async ({ page }) => {
 	await signInAsNewLecturer(page);
 	const { section, assessments, students } = await createGradedSection(page, CLASS_SIZE, [
@@ -87,6 +114,7 @@ test('forty scores are typed with the keyboard only', async ({ page }) => {
 	await expect(cell(page, 'Kuis 1', first)).toBeFocused();
 	const { scores } = await readScores(page, section.id);
 	expect(scores[assessments[0]!.id]?.[second.id]).toBe(5150);
+	await expectReloadAnnounced(page, cell(page, 'Kuis 1', first));
 });
 
 test('one number reaches the group, except a member with a score of their own', async ({
