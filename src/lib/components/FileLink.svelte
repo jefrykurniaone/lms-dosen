@@ -12,10 +12,9 @@
 
 	let { sectionId, file }: Readonly<Props> = $props();
 
-	const viewerAddress = $derived.by(() => {
+	const query = $derived.by(() => {
 		const { assignmentId } = page.params;
-		const query = assignmentId ? (`?assignment=${assignmentId}` as const) : '';
-		return resolve(`/sections/[sectionId]/files/[fileId]${query}`, { sectionId, fileId: file.id });
+		return assignmentId ? (`?assignment=${assignmentId}` as const) : '';
 	});
 </script>
 
@@ -23,9 +22,11 @@
 	<div class="min-w-0 flex-1 basis-40">
 		<p class="wrap-anywhere">
 			{#if file.format === 'pdf'}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a
-					href={viewerAddress}
+					href={resolve(`/sections/[sectionId]/files/[fileId]${query}`, {
+						sectionId,
+						fileId: file.id
+					})}
 					class="inline-block min-h-6 text-brand underline underline-offset-4"
 				>
 					{file.name}
