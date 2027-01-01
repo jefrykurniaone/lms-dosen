@@ -85,7 +85,7 @@ async function expectCancelledMove(page: Page, student: SampleStudent) {
 	await useLanguage(page, 'English');
 	await choose(page, student, UNSCORED);
 	await expect(dialog).toContainText(
-		'Their score of 75 becomes an individual score that does not follow the group score.'
+		'Their score stays 75 as an individual score and does not follow the group score.'
 	);
 	await expectAccessible(page);
 	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -99,7 +99,7 @@ async function expectConfirmedMove(page: Page, student: SampleStudent) {
 	const dialog = page.getByRole('dialog');
 	await choose(page, student, UNSCORED);
 	await expect(dialog).toContainText(
-		'Nilainya, 75, menjadi nilai khusus dan tidak mengikuti nilai kelompok.'
+		'Nilainya tetap 75 sebagai nilai khusus, dan tidak mengikuti nilai kelompok.'
 	);
 	await expectAccessible(page);
 	await dialog.getByRole('button', { name: 'Pindahkan', exact: true }).click();
