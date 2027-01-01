@@ -49,6 +49,7 @@
 		group_not_found: () => m.groups_gone(),
 		student_not_found: () => m.groups_student_gone(),
 		in_use: () => m.groups_in_use(),
+		group_scored: () => m.groups_scored(),
 		assignment_not_grouped: () => m.groups_not_grouped(),
 		assignment_not_found: () => m.assignments_missing(),
 		section_not_found: () => m.section_missing_description(),

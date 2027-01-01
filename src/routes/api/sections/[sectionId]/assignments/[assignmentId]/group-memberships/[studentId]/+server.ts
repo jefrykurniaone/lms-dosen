@@ -10,17 +10,18 @@ import type { RequestHandler } from './$types';
 
 export const PUT: RequestHandler = async ({ request, url, params }) => {
 	assertSameOrigin(request, url);
-	const { section } = await manageSection(request.headers, params.sectionId);
+	const { user, section } = await manageSection(request.headers, params.sectionId);
 	const target = { sectionId: section.id, assignmentId: params.assignmentId };
 	const groupId = readMembershipGroup(await readJson(request));
-	const membership = await placeStudent(target, params.studentId, groupId);
+	const move = { target, studentId: params.studentId, groupId, changedBy: user.id };
+	const membership = await placeStudent(move);
 	return Response.json({ membership });
 };
 
 export const DELETE: RequestHandler = async ({ request, url, params }) => {
 	assertSameOrigin(request, url);
-	const { section } = await manageSection(request.headers, params.sectionId);
+	const { user, section } = await manageSection(request.headers, params.sectionId);
 	const target = { sectionId: section.id, assignmentId: params.assignmentId };
-	await removeFromGroup(target, params.studentId);
+	await removeFromGroup(target, params.studentId, user.id);
 	return new Response(null, { status: HTTP_STATUS.NO_CONTENT });
 };

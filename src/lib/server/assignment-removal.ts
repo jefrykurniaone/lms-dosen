@@ -1,7 +1,7 @@
-import { and, eq, exists, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, exists, inArray, not, sql, type SQL } from 'drizzle-orm';
 import { ApiError, HTTP_STATUS, validationFailed } from '#lib/server/api-error.ts';
 import type { AssignmentTarget } from '#lib/server/assignment-groups.ts';
-import { findAssignment } from '#lib/server/assignments.ts';
+import { assignmentScored, findAssignment, hasScores } from '#lib/server/assignments.ts';
 import {
 	assignmentAttachments,
 	assignmentGroups,
@@ -11,6 +11,7 @@ import {
 } from '#lib/server/db/coursework-schema.ts';
 import { getDb } from '#lib/server/db/client.ts';
 import { purgeFiles, releaseFiles } from '#lib/server/file-store.ts';
+import { isAssignmentScored } from '#lib/server/score-conditions.ts';
 import { isAssignmentOf } from '#lib/server/submissions.ts';
 
 const COUNT_FIELD = 'submissionCount';
@@ -29,7 +30,7 @@ function claim(target: AssignmentTarget, seenCount: number) {
 	return getDb()
 		.update(assignments)
 		.set({ updatedAt: CLAIMED_AT })
-		.where(and(isAssignmentOf(target), isSeenCount));
+		.where(and(isAssignmentOf(target), isSeenCount, not(isAssignmentScored(target))));
 }
 
 function isClaimed({ assignmentId }: AssignmentTarget): SQL {
@@ -61,8 +62,9 @@ function submittedFilesOf({ assignmentId }: AssignmentTarget) {
 		.where(inArray(submissionItems.submissionId, answered));
 }
 
-async function refusalOf({ sectionId, assignmentId }: AssignmentTarget): Promise<ApiError> {
-	await findAssignment(sectionId, assignmentId);
+async function refusalOf(target: AssignmentTarget): Promise<ApiError> {
+	await findAssignment(target.sectionId, target.assignmentId);
+	if (await hasScores(target)) return assignmentScored();
 	return new ApiError({
 		status: HTTP_STATUS.CONFLICT,
 		code: 'submissions_changed',

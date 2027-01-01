@@ -103,9 +103,10 @@ PUT    /api/sections/{sectionId}/material-order      { "materialIds": [...] }   
 - A join inside a D1 `batch` answers shifted columns when two tables share a column name, such as `materials.id` and `files.id`: read such a list outside the `batch`.
 - On a screen, `FileUpload.svelte` uploads one file and `FileLink.svelte` shows one. A stored file that is not saved is deleted with `discardUpload` from `#lib/file-upload.ts`.
 - A form with a `FileUpload` binds `hasProblem`, true while the last choice was refused or failed to upload. While it is true, saving sends nothing and moves focus to that upload.
-- The groups of an assignment live under `/api/sections/{sectionId}/assignments/{assignmentId}`: `groups`, `group-memberships/{studentId}` and `group-copies`, for the lecturer only. A change there carries its conditions in the `where` of the write: the assignment is a group assignment of the Kelas, the student is actively enrolled, and a deleted group has no submission.
+- The groups of an assignment live under `/api/sections/{sectionId}/assignments/{assignmentId}`: `groups`, `group-memberships/{studentId}` and `group-copies`, for the lecturer only. A change there carries its conditions in the `where` of the write: the assignment is a group assignment of the Kelas, the student is actively enrolled, and a deleted group has no submission (409 `in_use`) and no group score (409 `group_scored`). `GroupView` has `hasScore` and `score`, and `GroupRoster.ownScores` has the individual score of each listed student who has one.
 - A student reads and writes a Jawaban at `GET` and `PUT /api/sections/{sectionId}/assignments/{assignmentId}/submissions/mine`. The answer carries `state`, computed by `submissionStateAt` in `#lib/server/submission-state.ts`, so a screen never repeats the deadline rule.
 - After the deadline, a late or missing Jawaban that has been graded is `graded`, and `PUT` answers 409 `submission_graded`; emptying the score makes it `late` again. `closed`, `ungrouped` and `locked` win over it. Graded means `isAnswerGraded`, published or not.
+- A row of `GET .../assignments/{assignmentId}/submissions` has `isChangedAfterGrading`, computed on each read: the Jawaban was sent after its score was last saved. The same answer has `isScored` and `removedSubmissionCount`, the part of `submissionCount` that comes from students removed from the Kelas.
 - `PUT submissions/mine` takes an optional `groupId`, the `group.id` last seen or `null`. Another group than the current one gets 409 `submission_changed`.
 - `submissions` and `submission_items` are written only through `submit` in `#lib/server/submission-writes.ts`. The first statement of its `batch` checks everything in its own `where`: enrollment, assignment open, deadline, current group, `revision` and files. The later ones run only for the row with the `revision` that this request drew.
 - `revision` is a random number, not a counter: compare it for equality only. A counter would let the loser of two simultaneous submissions pass for the winner.
@@ -127,12 +128,14 @@ PUT /api/sections/{sectionId}/assessments/{assessmentId}/scores/{studentId}   { 
 PUT /api/sections/{sectionId}/assessments/{assessmentId}/group-scores/{groupId}   { "value": 0..10000 | null }   -> 200 { "groupScore": { "value" } }
 POST /api/sections/{sectionId}/assessments/{assessmentId}/zero-fills   {}   -> 200 { "filledStudents" }
 GET /api/sections/{sectionId}/score-changes?studentId=<id>   -> 200 { "changes": [{ "assessmentId", "cause", "oldValue", "newValue", "changedAt", "changedBy": { "name" } }] }, newest first
+GET /api/sections/{sectionId}/scores/mine   -> 200 { "scores": null | { "components": [{ "name", "weight", "score", "assessments": [{ "name", "isPublished", "value", "rubricIndex" }] }], "finalScore", "letterGrade", "collected" } }
 ```
 
 - Scores, weights and minimums are integers in hundredths in the database, the API and every calculation: 82.5 is `8250` and 25% is `2500`. Only `#lib/scoring/score-text.ts` turns them into text and back.
 - `src/lib/scoring/` holds pure modules for the browser and the server, without Paraglide, Svelte or server code: `final-score.ts` and `grades.ts` compute, `score-text.ts` reads and writes numbers, and `scheme-rules.ts` lists the problems of a scheme per field.
 - Parallel sections (Kelas paralel) have the same lecturer, course, program and term, and share one grading scheme. The scheme is found through those four columns and never stored in the Kelas. A Kelas without a saved scheme has `"scheme": null`.
-- These addresses are for the lecturer only. `assignmentId` of an assessment is the assignment linked in the opened Kelas, or `null`.
+- `scores/mine` is for an actively enrolled student only (the lecturer gets 403), and `scores` is `null` without a saved scheme. An unpublished score is never read from the database for it, and a filled draft answers the same as an empty one.
+- The other grading addresses are for the lecturer only. `assignmentId` of an assessment is the assignment linked in the opened Kelas, or `null`.
 - `revision` is the random number last seen, or `null` when there is no scheme yet. Another one gets 409 `grading_scheme_changed`. A new component is sent with `"id": null`, and one that is not sent is deleted.
 - A component that still holds assessments gets 409 `component_in_use`, with `{ "field": "components.<component id>", "code": "in_use" }` for each one.
 - `grading_components` is written only by `saveScheme` in `#lib/server/grading-schemes.ts`, because `revision` must change with it. The same module has `readScheme(section)` for the hot path, `schemeIdOf(sectionId)` as a subquery, and the condition `isAssessmentOf(assessmentId, sectionId)`.
@@ -144,6 +147,17 @@ GET /api/sections/{sectionId}/score-changes?studentId=<id>   -> 200 { "changes":
 - The effective score of a student is their row in `scores`, otherwise the score of their group. A row in `scores` of a group member is an override (nilai khusus), and `null` as value removes it. Only a linked assignment of kind `group` gives an assessment groups. In SQL it is `effectiveScoreOf` from `#lib/server/section-scores.ts`.
 - `groupId` with a personal score is the group the lecturer sees, `null` for none. Another one gets 409 `group_changed`, so a stale screen never creates an override by accident.
 - `scores` and `group_scores` are written only by `score-writes.ts`, `group-score-writes.ts` and `zero-fills.ts` in `#lib/server/`, and `score_changes` only through `recordChanges` from `score-changes.ts`. Nothing changes a stored change.
+- While the Kelas has a score for an assignment, a change never drops it silently. The condition is in the `where` of the write, from `score-conditions.ts`. Scores of a parallel Kelas do not count, and an assignment whose scores are all empty again is free.
+
+  | Action in that Kelas              | Result                                                                    |
+  | --------------------------------- | ------------------------------------------------------------------------- |
+  | Delete the assignment             | 409 `assignment_scored`                                                   |
+  | Change the kind of the assignment | 409 `assignment_scored`                                                   |
+  | Delete a group with a group score | 409 `group_scored`                                                        |
+  | Move a student to another group   | Accepted. The score of the new group applies, unless there is an override |
+  | Remove a student from their group | Accepted. The score is empty, unless there is an override                 |
+
+- A move or removal that changes the effective score writes one `group_changed` change in the same `batch`, from `group-memberships.ts`.
 - A write is one `batch`: `recordChanges` first, reading the scores as they were, then the score, both with the same conditions in their `where`. The last change of every student, a removed one included, equals the effective score. `recordChanges` writes no row when the score stays the same.
 - Read changes by `changed_at` and then `rowid`, both descending. `recordChanges` never stores a time before the last change of that student, so this is the order of the writes even when two Workers' clocks differ.
 

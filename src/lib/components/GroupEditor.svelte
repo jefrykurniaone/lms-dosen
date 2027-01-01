@@ -191,7 +191,7 @@
 	>
 		{m.groups_rename()}
 	</Button>
-	{#if !group.hasSubmission}
+	{#if !group.hasSubmission && !group.hasScore}
 		<Button
 			id="{id}-delete-{group.id}"
 			variant="ghost"
