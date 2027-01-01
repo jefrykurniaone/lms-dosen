@@ -227,9 +227,13 @@ test('the menu marks the section being read', async ({ page }) => {
 	await expectMarked(page, 'Materi', 'page');
 	await page.getByRole('link', { name: PDF_NAME, exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Isi PDF' })).toBeVisible();
-	await expect(menuLink(page, 'Materi')).toBeVisible();
-	const marked = page.getByRole('navigation', { name: 'Menu Kelas' }).locator('[aria-current]');
-	await expect(marked).toHaveCount(0);
+	await expectMarked(page, 'Materi', 'true');
+	await page.getByRole('link', { name: 'Kembali ke materi' }).click();
+	await expectMarked(page, 'Materi', 'page');
+
+	await page.goto(`/sections/${section.id}/files/${crypto.randomUUID()}`);
+	await expect(page.getByRole('heading', { name: 'File tidak ditemukan' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Kembali ke materi' })).toBeVisible();
 });
 
 async function widthOf(target: Locator): Promise<number> {
