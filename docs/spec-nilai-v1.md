@@ -219,7 +219,7 @@ Kuis online, absensi, integrasi sistem akademik, grafik sebaran nilai, notifikas
 
 Ditulis 2027-01-01, saat run `lms-nilai` ditutup. Bagian di atas adalah rencana; bagian ini mencatat apa yang benar-benar dibuat.
 
-**Yang selesai.** Semua user story punya implementasi di `feat/lms-nilai`, lewat 18 tiket. Semua kode berjalan di lingkungan lokal. Versi sampai tabel nilai dan halaman nilai mahasiswa pernah di-deploy ke lingkungan uji. Produksi belum di-deploy.
+**Yang selesai.** Semua user story punya implementasi di `feat/lms-nilai`, lewat 19 tiket. Semua kode berjalan di lingkungan lokal. Versi sampai tabel nilai dan halaman nilai mahasiswa pernah di-deploy ke lingkungan uji. Produksi belum di-deploy.
 
 **Status success criteria:**
 
@@ -231,19 +231,21 @@ Ditulis 2027-01-01, saat run `lms-nilai` ditutup. Bagian di atas adalah rencana;
 | Mengisi satu kolom untuk 40 mahasiswa tanpa mouse | Terbukti di browser. Dengan 100 mahasiswa dan 12 penilaian, pindah baris paling lama 144 ms |
 | Angka di layar mahasiswa, layar dosen, dan Excel sama persis | Terbukti di test. Di browser, angka di layar mahasiswa dan di file Excel masing-masing dicocokkan dengan tabel dosen. **File-nya belum pernah dibuka di Excel atau LibreOffice** |
 | Setiap perubahan nilai ada di riwayatnya | Terbukti di test untuk semua jalur: catatan terakhir selalu sama dengan nilai yang berlaku |
-| Pengukuran CPU lolos | Terpenuhi. Tidak ada permintaan di atas 8 ms; p99 6,95 sampai 7,45 ms. Rinciannya di `docs/cpu-gate.md` |
+| Pengukuran CPU lolos | Terpenuhi. Dari 300 permintaan, 297 tercatat dan tidak ada yang di atas 8 ms; p99 6,95 sampai 7,45 ms. Waktu 3 permintaan lainnya tidak tercatat oleh Cloudflare. Rinciannya di `docs/cpu-gate.md` |
 | WCAG otomatis 0 pelanggaran di layar baru | Terbukti di mode terang dan gelap |
 
 **Yang berbeda dari rencana:**
 
 - **Menyalin kelompok** ke tugas yang sudah punya nilai di Kelas itu ditolak. Kalau tidak, nilai perorangan yang sudah ada diam-diam berubah menjadi nilai khusus. Ditemukan saat pemeriksaan dan disetujui pemilik pada 2027-01-01.
 - **Tautan tugas ke penilaian** bisa diganti dan dilepas dari halaman tugas.
-- **Melepas tautan tugas individu yang sudah dinilai** membuka lagi jawaban yang terkunci. Dialognya menyebutkan hal itu.
+- **Melepas atau mengganti tautan tugas individu yang sudah dinilai** membuka lagi jawaban yang terkunci. Kalau diganti, kuncinya kembali setelah jawaban itu dinilai di penilaian yang baru. Kedua dialognya menyebutkan hal itu.
+- **Memasukkan mahasiswa yang sudah punya nilai sendiri ke kelompok** yang belum dinilai membuat nilainya menjadi nilai khusus. Dosen diberi peringatan lebih dulu.
+- **Komponen dengan satu penilaian** tampil satu baris di layar mahasiswa, tanpa nama penilaiannya. Nama penilaian muncul kalau ada lebih dari satu.
 
 **Diketahui dan diterima:**
 
 - Jarak ke batas CPU kurang dari 1 ms, jadi query tambahan di tabel nilai, simpan nilai, atau halaman nilai mahasiswa perlu diukur lagi.
-- Angka yang belum sah, misalnya 101, tidak tersimpan dan tidak ikut diekspor. Yang diekspor adalah nilai terakhir yang tersimpan. Angka seperti itu juga hilang kalau lebar layar melewati 768 px.
+- Angka yang belum sah, misalnya 101, tidak tersimpan dan tidak ikut diekspor. Yang diekspor adalah nilai terakhir yang tersimpan. Angka seperti itu juga hilang kalau selnya tidak lagi tampil, misalnya karena tab, pencarian, atau penilaian diganti, atau lebar layar melewati 768 px.
 - Hitungan dampak perubahan skema memakai nilai yang sudah tersimpan, tanpa angka yang masih dalam proses simpan.
 - Nilai kelompok yang sedang diketik saat anggotanya dipindah, dan jawaban yang diganti saat dosen sedang membacanya, baru terlihat setelah halaman dimuat ulang.
 - Belum dicoba: Safari di iPhone, HP asli, dan pembaca layar.
