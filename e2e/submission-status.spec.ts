@@ -81,6 +81,28 @@ async function expectFilters(page: Page, names: string[], pressed: string) {
 	await expect(group.getByRole('button', { pressed: true })).toHaveText(pressed);
 }
 
+const backToAssignment = (page: Page) => page.getByRole('link', { name: 'Kembali ke tugas' });
+
+async function expectReturnFromViewer(page: Page, { name }: Learner, filtered: string) {
+	const row = rowOf(page, name);
+	const marked = new RegExp(`${filtered.replace('?', '\\?')}#owner-.+$`);
+	const fileLink = row.getByRole('link', { name: 'esai.pdf', exact: true });
+	await fileLink.click();
+	await expect(page.getByRole('heading', { level: 2, name: 'esai.pdf' })).toBeVisible();
+	await expect(page).toHaveURL(/\?assignment=/);
+	const menu = page.getByRole('navigation', { name: 'Menu Kelas' });
+	await expect(menu.locator('[aria-current]')).toHaveText('Tugas');
+	await backToAssignment(page).click();
+	await expect(page).toHaveURL(marked);
+	await expect(row).toBeFocused();
+
+	await fileLink.click();
+	await expect(page.getByRole('heading', { level: 2, name: 'esai.pdf' })).toBeVisible();
+	await page.goBack();
+	await expect(page).toHaveURL(marked);
+	await expect(row).toBeFocused();
+}
+
 async function createGroupOf(page: Page, learners: Learner[]) {
 	await expect(page.getByLabel('Nama kelompok baru')).toHaveValue('Kelompok 1');
 	await button(page, 'Tambah kelompok').click();
@@ -129,7 +151,8 @@ test('one member hands in for the group, and one row says so', async ({ page, br
 });
 
 test('the filter survives a visit to the PDF viewer', async ({ page, browser }) => {
-	const { sectionId, address, api, learners } = await openClass(page, browser, 'individual', 3);
+	const opened = await openClass(page, browser, 'individual', 3);
+	const { sectionId, address, list, api, learners } = opened;
 	const [early, late, absent] = learners as [Learner, Learner, Learner];
 	const fileId = await uploadPdf(early.page, sectionId);
 	const { submission } = await handIn(early, api, [{ fileId }]);
@@ -157,13 +180,14 @@ test('the filter survives a visit to the PDF viewer', async ({ page, browser }) 
 	await expect(page.getByRole('status').filter({ hasText: result })).toBeVisible();
 
 	await button(page, 'Sudah (1)').click();
-	await rowOf(page, early.name).getByRole('link', { name: 'esai.pdf', exact: true }).click();
-	await expect(page.getByRole('heading', { level: 2, name: 'esai.pdf' })).toBeVisible();
-	await page.goBack();
-	await expect(page).toHaveURL(`${address}?status=submitted`);
+	await expectReturnFromViewer(page, early, `${address}?status=submitted`);
 	await expectFilters(page, names, 'Sudah (1)');
 	await expect(headings(page)).toHaveText([`${early.name} ${early.studentNumber}`]);
 
+	const viewer = `/sections/${sectionId}/files/${fileId}?assignment=${crypto.randomUUID()}`;
+	await page.goto(viewer);
+	await expect(page.getByRole('heading', { level: 2, name: 'esai.pdf' })).toBeVisible();
+	await expect(backToAssignment(page)).toHaveAttribute('href', list);
 	await page.goto(`${address}?status=semua`);
 	await expectFilters(page, names, 'Semua (3)');
 	await page.setViewportSize({ width: NARROWEST_WIDTH, height: NARROW_HEIGHT });

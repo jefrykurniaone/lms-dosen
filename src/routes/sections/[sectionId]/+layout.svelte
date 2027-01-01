@@ -14,10 +14,12 @@
 
 	type Status = 'loading' | 'ready' | 'missing' | 'failed';
 	type SidePanel = { label: string; content: Snippet };
+	type LastRead = { assignmentId: string; ownerId: string; address: string };
 	type OpenedSection = {
 		section: SectionView | null;
 		readonly label: string;
 		panel: SidePanel | null;
+		lastRead: LastRead | null;
 	};
 
 	let { children }: Readonly<{ children: Snippet }> = $props();
@@ -73,6 +75,7 @@
 		get label() {
 			return shown ? labelOf(shown) : '';
 		},
+		lastRead: null,
 		get panel() {
 			return replacedPanel;
 		},
@@ -106,8 +109,14 @@
 		return code === 'section_not_found' ? 'missing' : 'failed';
 	}
 
+	function viewerOrigin(): string {
+		const isFromAssignment = page.url.searchParams.has('assignment');
+		return isFromAssignment ? ASSIGNMENTS_ENTRY.route : MATERIALS_ENTRY.route;
+	}
+
 	function currentOf(route: string): 'page' | 'true' | undefined {
 		if (page.route.id === route) return 'page';
+		if (page.route.id === VIEWER_ROUTE) return route === viewerOrigin() ? 'true' : undefined;
 		const isSubpage =
 			ROUTES_WITH_SUBPAGES.includes(route) && page.route.id?.startsWith(`${route}/`);
 		return isSubpage ? 'true' : undefined;
