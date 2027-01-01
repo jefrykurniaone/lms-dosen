@@ -16,6 +16,7 @@ const DUE = '2090-01-05T23:59:59.999+07:00';
 const FIRST = 'Kelompok 1';
 const SECOND = 'Kelompok 2';
 const UNSCORED = 'Kelompok 3';
+const CANCEL = 'Cancel';
 const LOW = 8000;
 const HIGH = 9000;
 const OWN = 7500;
@@ -88,7 +89,7 @@ async function expectCancelledMove(page: Page, student: SampleStudent) {
 		'Their score stays 75 as an individual score and does not follow the group score.'
 	);
 	await expectAccessible(page);
-	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await dialog.getByRole('button', { name: CANCEL, exact: true }).click();
 	const choice = page.getByRole('combobox', { name: new RegExp(student.studentNumber) });
 	await expect(choice).toHaveValue('');
 	await expect(page.getByRole('heading', { name: `${UNSCORED} (0)` })).toBeVisible();
@@ -155,11 +156,11 @@ test('a move into a graded group says how the score changes', async ({ page }) =
 	await choose(page, student, FIRST);
 	await expect(dialog).toContainText('Their score changes from 90 to 80.');
 	await expectAccessible(page);
-	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await dialog.getByRole('button', { name: CANCEL, exact: true }).click();
 	await expect(dialog).toHaveCount(0);
 
 	const blocked = ['This assignment cannot be deleted.', 'Empty the scores first'];
-	await expectBlockedDeletion(page, blocked, 'Delete assignment', 'Cancel');
+	await expectBlockedDeletion(page, blocked, 'Delete assignment', CANCEL);
 	await useLanguage(page, 'Bahasa Indonesia');
 	const refused = ['Tugas ini tidak bisa dihapus.', 'Kosongkan dulu nilainya'];
 	await expectBlockedDeletion(page, refused, 'Hapus tugas', 'Batal');
