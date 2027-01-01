@@ -11,6 +11,7 @@ import {
 type Scene = { sectionId: string; ada: GradedStudent; bima: GradedStudent };
 
 const LARGE_SCREEN = 1024;
+const PHONE = { width: 390, height: 844 };
 const TABLET = { width: 820, height: 1100 };
 const HISTORY = 'Riwayat nilai';
 const SEPARATE = 'Bedakan nilai: Esai';
@@ -163,12 +164,29 @@ async function expectReadOnlyWhenRemoved(page: Page, { sectionId, bima }: Scene)
 	await closeDetail(page);
 }
 
-async function expectSheetReturnsFocus(page: Page, { ada }: Scene) {
+async function showTable(page: Page) {
 	await page.setViewportSize(TABLET);
+	await expect(page.locator('table')).toHaveCount(1);
+}
+
+async function expectSheetReturnsFocus(page: Page, { ada }: Scene) {
+	await showTable(page);
 	await opener(page, ada).press('Enter');
 	const sheet = detailOf(page, ada);
 	await expect(sheet.getByRole('heading', { name: 'Asal nilai akhir' })).toBeVisible();
 	await expectAccessible(page);
+	await page.keyboard.press('Escape');
+	await expect(sheet).toHaveCount(0);
+	await expect(opener(page, ada)).toBeFocused();
+}
+
+async function expectFocusAfterRotation(page: Page, { ada }: Scene) {
+	await page.setViewportSize(PHONE);
+	await expect(page.locator('table')).toHaveCount(0);
+	await opener(page, ada).press('Enter');
+	const sheet = detailOf(page, ada);
+	await expect(sheet).toBeVisible();
+	await showTable(page);
 	await page.keyboard.press('Escape');
 	await expect(sheet).toHaveCount(0);
 	await expect(opener(page, ada)).toBeFocused();
@@ -193,5 +211,6 @@ test('a separate score outlives a new group score, and the history says how', as
 	await expectLateHistoryDropped(page, scene);
 	await expectReadOnlyWhenRemoved(page, scene);
 	await expectSheetReturnsFocus(page, scene);
+	await expectFocusAfterRotation(page, scene);
 	await expectSectionDetailsAfterLeaving(page);
 });

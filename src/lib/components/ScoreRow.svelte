@@ -29,8 +29,7 @@
 		controls
 	}: Readonly<Props> = $props();
 
-	const id = $props.id();
-	const detailId = `${id}-detail`;
+	const detailId = $derived(`score-detail-${student.id}`);
 	const CELL = 'border-b px-3 py-1.5 align-top';
 	const RESULT = `${CELL} text-right leading-8 tabular-nums`;
 
