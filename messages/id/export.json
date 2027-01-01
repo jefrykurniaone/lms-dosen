@@ -1,3 +1,9 @@
 {
-	"$schema": "https://inlang.com/schema/inlang-message-format"
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"export_button": "Ekspor Excel",
+	"export_sheet_name": "Nilai",
+	"export_component_score": "Nilai {name}, bobot {weight}%",
+	"export_file_name": "nilai-{name}.xlsx",
+	"export_unsaved": "Nilai belum diekspor, karena ada nilai yang gagal disimpan. {reason}",
+	"export_failed": "File Excel gagal dibuat. Coba lagi."
 }
