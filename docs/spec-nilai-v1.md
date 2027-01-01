@@ -2,8 +2,8 @@
 
 - Spec: `.scratch/lms-nilai/spec-01-nilai.md`
 - Map: `.scratch/lms-nilai/map.md`
-- Tickets: `.scratch/lms-nilai/issues/01` to `17`
-- Copied 2026-12-31 onto `feat/lms-nilai`. The tracker is local and ignored by Git, so these paths exist only on the owner's machine.
+- Tickets: `.scratch/lms-nilai/issues/01` to `18`
+- Copied 2026-12-31 onto `feat/lms-nilai`, and again on 2027-01-01 with the delivery notes. The tracker is local and ignored by Git, so these paths exist only on the owner's machine.
 
 ---
 
@@ -214,3 +214,36 @@ Kuis online, absensi, integrasi sistem akademik, grafik sebaran nilai, notifikas
 - Menunggu dosen, tidak menghambat: bobot tiap prodi, posisi nilai kelompok, batas huruf mutu, dan format rekap kampus. Semuanya bisa diatur dosen di aplikasi, kecuali format rekap.
 - **Mahasiswa hanya melihat nilainya sendiri: diputuskan pemilik, 2026-12-30** ("ya, tetap nilai sendiri saja, demi privasi mahasiswa"). Aturan ini berbeda dari bunyi permintaan awal, dan dosen belum mengonfirmasinya, jadi tetap perlu diberitahukan ke dosen. Tidak menghambat run ini.
 - Untuk spec notifikasi dan arsip: waktu terbit ada pada penilaian, dan koreksi nilai ada di riwayat per mahasiswa.
+
+## Catatan hasil
+
+Ditulis 2027-01-01, saat run `lms-nilai` ditutup. Bagian di atas adalah rencana; bagian ini mencatat apa yang benar-benar dibuat.
+
+**Yang selesai.** Semua user story punya implementasi di `feat/lms-nilai`, lewat 18 tiket. Semua kode berjalan di lingkungan lokal. Versi sampai tabel nilai dan halaman nilai mahasiswa pernah di-deploy ke lingkungan uji. Produksi belum di-deploy.
+
+**Status success criteria:**
+
+| Kriteria | Status per 2027-01-01 |
+|---|---|
+| Jawaban API untuk mahasiswa tidak memuat nilai orang lain, nilai yang belum terbit, atau petunjuknya | Terbukti di test API dan di browser. Kodenya juga dibaca pemeriksa kedua |
+| Mengubah bobot menghitung ulang semua Kelas paralel, dan tidak mengubah skema lain | Terbukti di test dan di browser dengan dua Kelas paralel |
+| Satu input nilai kelompok sampai ke semua anggota kecuali yang punya nilai khusus | Terbukti di test dan di browser |
+| Mengisi satu kolom untuk 40 mahasiswa tanpa mouse | Terbukti di browser. Dengan 100 mahasiswa dan 12 penilaian, pindah baris paling lama 144 ms |
+| Angka di layar mahasiswa, layar dosen, dan Excel sama persis | Terbukti di test. Di browser, angka di layar mahasiswa dan di file Excel masing-masing dicocokkan dengan tabel dosen. **File-nya belum pernah dibuka di Excel atau LibreOffice** |
+| Setiap perubahan nilai ada di riwayatnya | Terbukti di test untuk semua jalur: catatan terakhir selalu sama dengan nilai yang berlaku |
+| Pengukuran CPU lolos | Terpenuhi. Tidak ada permintaan di atas 8 ms; p99 6,95 sampai 7,45 ms. Rinciannya di `docs/cpu-gate.md` |
+| WCAG otomatis 0 pelanggaran di layar baru | Terbukti di mode terang dan gelap |
+
+**Yang berbeda dari rencana:**
+
+- **Menyalin kelompok** ke tugas yang sudah punya nilai di Kelas itu ditolak. Kalau tidak, nilai perorangan yang sudah ada diam-diam berubah menjadi nilai khusus. Ditemukan saat pemeriksaan dan disetujui pemilik pada 2027-01-01.
+- **Tautan tugas ke penilaian** bisa diganti dan dilepas dari halaman tugas.
+- **Melepas tautan tugas individu yang sudah dinilai** membuka lagi jawaban yang terkunci. Dialognya menyebutkan hal itu.
+
+**Diketahui dan diterima:**
+
+- Jarak ke batas CPU kurang dari 1 ms, jadi query tambahan di tabel nilai, simpan nilai, atau halaman nilai mahasiswa perlu diukur lagi.
+- Angka yang belum sah, misalnya 101, tidak tersimpan dan tidak ikut diekspor. Yang diekspor adalah nilai terakhir yang tersimpan. Angka seperti itu juga hilang kalau lebar layar melewati 768 px.
+- Hitungan dampak perubahan skema memakai nilai yang sudah tersimpan, tanpa angka yang masih dalam proses simpan.
+- Nilai kelompok yang sedang diketik saat anggotanya dipindah, dan jawaban yang diganti saat dosen sedang membacanya, baru terlihat setelah halaman dimuat ulang.
+- Belum dicoba: Safari di iPhone, HP asli, dan pembaca layar.
