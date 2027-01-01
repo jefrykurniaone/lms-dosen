@@ -91,28 +91,45 @@ async function createLinkedAssignment(page: Page) {
 		...data,
 		attachmentFileIds: []
 	});
-	const linked = { component: 'Tugas', name: 'Esai', assignmentId: assignment.id };
-	await createAssessment(page, graded, linked);
+	const wanted = { component: 'Tugas', name: 'Esai', assignmentId: assignment.id };
+	const current = await createAssessment(page, graded, wanted);
 	const other = await createAssessment(page, graded, { component: 'Kuis', name: ASSESSMENT });
-	return { ...graded, assignmentId: assignment.id, other };
+	return { ...graded, assignmentId: assignment.id, current, other };
+}
+
+async function replaceScoredLink(page: Page, offeredId: string) {
+	const checking = '**/assignments/*/submissions';
+	await page.route(checking, (route) => route.abort());
+	await button(page, 'Ganti').press('Enter');
+	const replace = page.getByRole('dialog', { name: `Ganti penilaian untuk ${TITLE}?` });
+	const confirm = replace.getByRole('button', { name: 'Ganti' });
+	await expect(replace).toContainText('Nilai tugas ini gagal diperiksa.');
+	await expect(confirm).toHaveCount(0);
+	await page.unroute(checking);
+	await replace.getByRole('button', { name: 'Coba lagi' }).press('Enter');
+	await expect(replace).toContainText(
+		'Jawaban yang terlambat atau belum ada bisa dikumpulkan lagi sampai dinilai di penilaian yang baru'
+	);
+	await expect(replace.getByLabel('Penilaian')).toHaveValue(offeredId);
+	await expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
+	await expectAccessible(page);
+	await confirm.press('Enter');
 }
 
 test('the link of an assignment moves to another assessment and is removed', async ({ page }) => {
 	await signInAsNewLecturer(page);
-	const { section, students, assignmentId, other } = await createLinkedAssignment(page);
+	const { section, students, assignmentId, current, other } = await createLinkedAssignment(page);
+	const studentId = students[0]!.id;
+	const cellOf = (assessmentId: string) =>
+		`sections/${section.id}/assessments/${assessmentId}/scores/${studentId}`;
+	await callApi(page, 'PUT', cellOf(current.id), { value: SCORE, groupId: null });
 	await page.goto(`/sections/${section.id}/assignments/${assignmentId}`);
 
-	await button(page, 'Ganti').press('Enter');
-	const replace = page.getByRole('dialog', { name: `Ganti penilaian untuk ${TITLE}?` });
-	await expect(replace.getByLabel('Penilaian')).toHaveValue(other.id);
-	await expectAccessible(page);
-	await replace.getByRole('button', { name: 'Ganti' }).press('Enter');
+	await replaceScoredLink(page, other.id);
 	const linked = page.getByText(`Masuk ke Nilai sebagai ${ASSESSMENT} (Kuis)`);
 	await expect(linked).toBeFocused();
 
-	const studentId = students[0]!.id;
-	const cell = `sections/${section.id}/assessments/${other.id}/scores/${studentId}`;
-	await callApi(page, 'PUT', cell, { value: SCORE, groupId: null });
+	await callApi(page, 'PUT', cellOf(other.id), { value: SCORE, groupId: null });
 	await button(page, 'Lepas').press('Enter');
 	const warnings = [
 		`Penilaian ${ASSESSMENT} beserta nilainya tetap ada.`,
