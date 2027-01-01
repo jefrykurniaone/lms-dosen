@@ -8,14 +8,17 @@ import {
 	signInAsNewLecturer,
 	type SampleStudent
 } from './classroom.ts';
+import { readScores } from './grading.ts';
 import { useLanguage } from './header.ts';
 
 const TITLE = 'Proyek Logika';
 const DUE = '2090-01-05T23:59:59.999+07:00';
 const FIRST = 'Kelompok 1';
 const SECOND = 'Kelompok 2';
+const UNSCORED = 'Kelompok 3';
 const LOW = 8000;
 const HIGH = 9000;
+const OWN = 7500;
 
 test.afterEach(clearCoursework);
 
@@ -58,13 +61,68 @@ async function gradedAssignment(page: Page, sectionId: string, student: SampleSt
 	const { ungroupedStudents } = await call<Roster>(page, 'GET', `${api}/groups`);
 	const found = ungroupedStudents.find((other) => other.studentNumber === student.studentNumber);
 	await call(page, 'PUT', `${api}/group-memberships/${found!.id}`, { groupId: groups[0] });
-	return `/sections/${sectionId}/assignments/${assignment.id}`;
+	const address = `/sections/${sectionId}/assignments/${assignment.id}`;
+	return { address, assessmentId: made.assessment.id };
 }
 
 async function choose(page: Page, student: SampleStudent, group: string) {
 	const choice = page.getByRole('combobox', { name: new RegExp(student.studentNumber) });
 	await choice.click();
 	await choice.selectOption({ label: group });
+}
+
+async function addScoredStudent(page: Page, sectionId: string, assessmentId: string) {
+	const student = await addSampleStudent(page, sectionId);
+	const { students } = await readScores(page, sectionId);
+	const { id } = students.find((other) => other.studentNumber === student.studentNumber)!;
+	const path = `/api/sections/${sectionId}/assessments/${assessmentId}/scores/${id}`;
+	await call(page, 'PUT', path, { value: OWN, groupId: null });
+	return student;
+}
+
+async function expectCancelledMove(page: Page, student: SampleStudent) {
+	const dialog = page.getByRole('dialog');
+	await useLanguage(page, 'English');
+	await choose(page, student, UNSCORED);
+	await expect(dialog).toContainText(
+		'Their score of 75 becomes an individual score that does not follow the group score.'
+	);
+	await expectAccessible(page);
+	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+	const choice = page.getByRole('combobox', { name: new RegExp(student.studentNumber) });
+	await expect(choice).toHaveValue('');
+	await expect(page.getByRole('heading', { name: `${UNSCORED} (0)` })).toBeVisible();
+	await useLanguage(page, 'Bahasa Indonesia');
+}
+
+async function expectConfirmedMove(page: Page, student: SampleStudent) {
+	const dialog = page.getByRole('dialog');
+	await choose(page, student, UNSCORED);
+	await expect(dialog).toContainText(
+		'Nilainya, 75, menjadi nilai khusus dan tidak mengikuti nilai kelompok.'
+	);
+	await expectAccessible(page);
+	await dialog.getByRole('button', { name: 'Pindahkan', exact: true }).click();
+	await expect(page.getByRole('heading', { name: `${UNSCORED} (1)` })).toBeVisible();
+}
+
+async function expectOwnScoreStaysOnMove(page: Page, sectionId: string, assessmentId: string) {
+	const address = new URL(page.url()).pathname;
+	await call(page, 'POST', `/api${address}/groups`, { name: UNSCORED });
+	const student = await addScoredStudent(page, sectionId, assessmentId);
+	await page.reload();
+	await expectCancelledMove(page, student);
+	await expectConfirmedMove(page, student);
+
+	await page.goto(`/sections/${sectionId}/scores`);
+	const cell = page.getByRole('textbox', { name: `${TITLE}: ${student.name}`, exact: true });
+	await expect(cell).toHaveValue('75');
+	await expect(cell).toHaveAccessibleDescription('Nilai khusus');
+
+	await page.goto(address);
+	await choose(page, student, 'Belum punya kelompok');
+	await expect(page.getByRole('heading', { name: `${UNSCORED} (0)` })).toBeVisible();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 async function expectBlockedDeletion(page: Page, texts: string[], action: string, cancel: string) {
@@ -81,7 +139,8 @@ test('a move into a graded group says how the score changes', async ({ page }) =
 	await signInAsNewLecturer(page);
 	const section = await createSampleSection(page);
 	const student = await addSampleStudent(page, section.id);
-	await page.goto(await gradedAssignment(page, section.id, student));
+	const { address, assessmentId } = await gradedAssignment(page, section.id, student);
+	await page.goto(address);
 	const dialog = page.getByRole('dialog');
 	await expect(page.getByText('Sudah dinilai, kelompok ini tidak bisa dihapus.')).toHaveCount(2);
 	await expect(page.getByRole('button', { name: `Hapus ${FIRST}` })).toHaveCount(0);
@@ -104,4 +163,6 @@ test('a move into a graded group says how the score changes', async ({ page }) =
 	await useLanguage(page, 'Bahasa Indonesia');
 	const refused = ['Tugas ini tidak bisa dihapus.', 'Kosongkan dulu nilainya'];
 	await expectBlockedDeletion(page, refused, 'Hapus tugas', 'Batal');
+
+	await expectOwnScoreStaysOnMove(page, section.id, assessmentId);
 });
