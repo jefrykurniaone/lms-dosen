@@ -121,6 +121,7 @@ GET /api/sections/{sectionId}/grading-scheme   -> 200 { "scheme": Scheme | null,
 PUT /api/sections/{sectionId}/grading-scheme   { "revision", "components": [{ "id", "name", "weight" }], "rubricMinimums", "letterGrades": [{ "name", "minimum" }] }   -> 200, the same as GET
 POST /api/sections/{sectionId}/assessments      { "componentId", "name", "hasRubric", "assignmentId": id | null }   -> 201 { "assessment" }
 PATCH /api/sections/{sectionId}/assessments/{assessmentId}   { "name"?, "componentId"?, "hasRubric"?, "isPublished"? }   -> 200 { "assessment" }
+DELETE /api/sections/{sectionId}/assessments/{assessmentId}?scoreCount=<n>   -> 204, only an unpublished assessment
 PUT /api/sections/{sectionId}/assessment-links/{assignmentId}   { "assessmentId" }   -> 200 { "link": { "assignmentId", "assessmentId" } }
 DELETE /api/sections/{sectionId}/assessment-links/{assignmentId}   -> 204
 GET /api/sections/{sectionId}/scores   -> 200 { "scheme", "parallelSections", "students": [{ "id", "studentNumber", "name", "status" }], "groups": [{ "id", "assessmentId", "name", "studentIds" }], "scores": { assessmentId: { studentId: value } }, "groupScores": { assessmentId: { groupId: value } } }
@@ -133,6 +134,7 @@ GET /api/sections/{sectionId}/scores/mine   -> 200 { "scores": null | { "compone
 
 - Scores, weights and minimums are integers in hundredths in the database, the API and every calculation: 82.5 is `8250` and 25% is `2500`. Only `#lib/scoring/score-text.ts` turns them into text and back.
 - `src/lib/scoring/` holds pure modules for the browser and the server, without Paraglide, Svelte or server code: `final-score.ts` and `grades.ts` compute, `score-text.ts` reads and writes numbers, and `scheme-rules.ts` lists the problems of a scheme per field.
+- The screens use more modules of `src/lib/scoring/`: `score-sheet.ts` derives cells, summaries and counts from one `GET /scores` answer, `parallel-sheets.ts` reads that answer for every parallel Kelas and fails as a whole, `score-queue.ts` saves typed scores, and `rubric-texts.ts` and `default-scheme.ts` name the rubric grades and propose the first scheme.
 - Parallel sections (Kelas paralel) have the same lecturer, course, program and term, and share one grading scheme. The scheme is found through those four columns and never stored in the Kelas. A Kelas without a saved scheme has `"scheme": null`.
 - `scores/mine` is for an actively enrolled student only (the lecturer gets 403), and `scores` is `null` without a saved scheme. An unpublished score is never read from the database for it, and a filled draft answers the same as an empty one.
 - The other grading addresses are for the lecturer only. `assignmentId` of an assessment is the assignment linked in the opened Kelas, or `null`.
@@ -144,9 +146,10 @@ GET /api/sections/{sectionId}/scores/mine   -> 200 { "scores": null | { "compone
 - An assessment belongs to all parallel sections, a link to an assignment only to the opened Kelas. An assignment has at most one assessment, and an assessment at most one assignment per Kelas: otherwise 409 `assessment_linked`.
 - A link that involves a group assignment cannot be made, removed or replaced while the Kelas has a score for the assessment: 409 `assessment_scored`.
 - `isPublished: true` sets `published_at` once and never moves it, `false` empties it. It counts for all parallel sections, and writing scores ignores it.
+- `scoreCount` is the number of rows of `scores` and `group_scores` of the assessment in all parallel sections, as the sender has seen it. Another number gets 409 `scores_changed`, and a published assessment 409 `assessment_published`: both are checked in the `where` of the write, and a refused request removes nothing. The deletion removes the scores, the history and the links, and keeps the assignments. Only `deleteAssessment` in `#lib/server/assessment-removal.ts` does it.
 - The effective score of a student is their row in `scores`, otherwise the score of their group. A row in `scores` of a group member is an override (nilai khusus), and `null` as value removes it. Only a linked assignment of kind `group` gives an assessment groups. In SQL it is `effectiveScoreOf` from `#lib/server/section-scores.ts`.
 - `groupId` with a personal score is the group the lecturer sees, `null` for none. Another one gets 409 `group_changed`, so a stale screen never creates an override by accident.
-- `scores` and `group_scores` are written only by `score-writes.ts`, `group-score-writes.ts` and `zero-fills.ts` in `#lib/server/`, and `score_changes` only through `recordChanges` from `score-changes.ts`. Nothing changes a stored change.
+- `scores` and `group_scores` are written only by `score-writes.ts`, `group-score-writes.ts` and `zero-fills.ts` in `#lib/server/`, and `score_changes` only through `recordChanges` from `score-changes.ts`. Nothing changes a stored change. Deleting an assessment is the one removal of scores and stored changes.
 - While the Kelas has a score for an assignment, a change never drops it silently. The condition is in the `where` of the write, from `score-conditions.ts`. Scores of a parallel Kelas do not count, and an assignment whose scores are all empty again is free.
 
   | Action in that Kelas              | Result                                                                    |
@@ -154,6 +157,7 @@ GET /api/sections/{sectionId}/scores/mine   -> 200 { "scores": null | { "compone
   | Delete the assignment             | 409 `assignment_scored`                                                   |
   | Change the kind of the assignment | 409 `assignment_scored`                                                   |
   | Delete a group with a group score | 409 `group_scored`                                                        |
+  | Copy groups to the assignment     | 409 `assignment_scored`                                                   |
   | Move a student to another group   | Accepted. The score of the new group applies, unless there is an override |
   | Remove a student from their group | Accepted. The score is empty, unless there is an override                 |
 
