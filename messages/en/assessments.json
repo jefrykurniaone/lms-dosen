@@ -6,11 +6,11 @@
 	"assessments_none": "This component has no assessment yet.",
 	"assessments_published": "Published",
 	"assessments_draft": "Draft",
-	"assessments_unlinked_heading": "Assignments not yet in Grades",
-	"assessments_unlinked_none": "No assignment is missing from Grades.",
-	"assessments_link_add": "Add to Grades",
-	"assessments_link_add_item": "Add to Grades: {title}",
-	"assessments_linked": "Counted in Grades as {name} ({component})",
+	"assessments_unlinked_heading": "Assignments not yet in Scores",
+	"assessments_unlinked_none": "No assignment is missing from Scores.",
+	"assessments_link_add": "Add to Scores",
+	"assessments_link_add_item": "Add to Scores: {title}",
+	"assessments_linked": "Counted in Scores as {name} ({component})",
 	"assessments_no_scheme": "Grading is not set up yet.",
 	"assessments_choice_label": "Assessment",
 	"assessments_choice_new": "New assessment",
@@ -63,7 +63,7 @@
 	"assessments_link_replace_question": "Change the assessment of {title}?",
 	"assessments_link_replace_warning": "Only the link of this class changes. Assessment {name} and its scores stay.",
 	"assessments_link_none_free": "Every other assessment already has an assignment in this class, or there is no other one.",
-	"assessments_link_remove_question": "Unlink {title} from Grades?",
+	"assessments_link_remove_question": "Unlink {title} from Scores?",
 	"assessments_link_remove_warning": "Only the link of this class is removed. Assessment {name} and its scores stay.",
 	"assessments_link_remove_unlocks": "This assignment has been graded. Its lock goes with the link, so a late or missing answer can be handed in again.",
 	"assessments_link_replace_scored": "The link of a group assignment cannot change while this class has scores in the old or the new assessment. Empty those scores first.",
@@ -71,5 +71,5 @@
 	"assessments_link_checking": "Checking the scores of the assignment…",
 	"assessments_link_check_failed": "The scores of this assignment could not be checked.",
 	"assessments_link_removing": "Unlinking…",
-	"assessments_link_removed": "{title} unlinked from Grades."
+	"assessments_link_removed": "{title} unlinked from Scores."
 }
