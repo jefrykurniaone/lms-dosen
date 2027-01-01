@@ -2,8 +2,8 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { ApiRequestError } from '#lib/api-client.ts';
 	import { failureCode } from '#lib/auth-client.ts';
+	import LeaveDialog from '#lib/components/LeaveDialog.svelte';
 	import SubmissionItemFields from '#lib/components/SubmissionItemFields.svelte';
-	import SubmissionLeaveDialog from '#lib/components/SubmissionLeaveDialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { ITEMS_PER_SUBMISSION } from '#lib/file-rules.ts';
 	import { discardUpload } from '#lib/file-upload.ts';
@@ -233,4 +233,10 @@
 	</div>
 	<p role="status" class="sr-only">{isPending ? m.submissions_sending() : announcement}</p>
 </form>
-<SubmissionLeaveDialog {isAtRisk} />
+<LeaveDialog
+	{isAtRisk}
+	title={m.submissions_leave_title()}
+	body={m.submissions_leave_body()}
+	stayLabel={m.submissions_leave_stay()}
+	leaveLabel={m.submissions_leave_go()}
+/>
