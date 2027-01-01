@@ -3,11 +3,14 @@
 	import { apiRequest } from '#lib/api-client.ts';
 	import { failureCode, getSessionState } from '#lib/auth-client.ts';
 	import AssessmentDialog from '#lib/components/AssessmentDialog.svelte';
+	import AssessmentLinkDialog from '#lib/components/AssessmentLinkDialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { AssignmentView } from '#lib/server/assignments.ts';
 	import type { SchemeView } from '#lib/server/grading-schemes.ts';
 
-	type Props = { sectionId: string; assignment: { id: string; title: string } };
+	type Props = { sectionId: string; assignment: Pick<AssignmentView, 'id' | 'title' | 'kind'> };
+	type Change = 'replace' | 'unlink';
 
 	let { sectionId, assignment }: Readonly<Props> = $props();
 
@@ -17,6 +20,7 @@
 	let view = $state.raw<SchemeView | null>(null);
 	let hasFailed = $state(false);
 	let opening = $state.raw<{ returnTo: string[] } | null>(null);
+	let changing = $state.raw<{ change: Change; linkedName: string } | null>(null);
 
 	const linked = $derived(linkedOf(view));
 
@@ -42,6 +46,14 @@
 		opening = { returnTo: [`${id}-add`, `${id}-linked`] };
 	}
 
+	function change(next: Change, linkedName: string) {
+		changing = { change: next, linkedName };
+	}
+
+	function focusIdsOf(next: Change) {
+		return { trigger: `${id}-${next}`, linked: `${id}-linked`, add: `${id}-add` };
+	}
+
 	$effect(() => {
 		void load();
 	});
@@ -58,6 +70,24 @@
 		<p id="{id}-linked" tabindex="-1" class="rounded-sm wrap-anywhere">
 			{m.assessments_linked(linked)}
 		</p>
+		<div class="flex flex-wrap gap-2">
+			<Button
+				id="{id}-replace"
+				variant="outline"
+				aria-describedby="{id}-linked"
+				onclick={() => change('replace', linked.name)}
+			>
+				{m.assessments_link_replace()}
+			</Button>
+			<Button
+				id="{id}-unlink"
+				variant="outline"
+				aria-describedby="{id}-linked"
+				onclick={() => change('unlink', linked.name)}
+			>
+				{m.assessments_link_remove()}
+			</Button>
+		</div>
 	{:else if view?.scheme}
 		<Button id="{id}-add" variant="outline" onclick={open}>{m.assessments_link_add()}</Button>
 	{:else if view}
@@ -80,6 +110,19 @@
 			scheme={view.scheme}
 			parallelSections={view.parallelSections}
 			returnTo={opening.returnTo}
+			onchanged={load}
+		/>
+	{/if}
+{/key}
+
+{#key changing}
+	{#if changing && view?.scheme}
+		<AssessmentLinkDialog
+			{sectionId}
+			{assignment}
+			{...changing}
+			scheme={view.scheme}
+			focusIds={focusIdsOf(changing.change)}
 			onchanged={load}
 		/>
 	{/if}
