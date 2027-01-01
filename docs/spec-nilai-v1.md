@@ -238,7 +238,7 @@ Ditulis 2027-01-01, saat run `lms-nilai` ditutup. Bagian di atas adalah rencana;
 
 - **Menyalin kelompok** ke tugas yang sudah punya nilai di Kelas itu ditolak. Kalau tidak, nilai perorangan yang sudah ada diam-diam berubah menjadi nilai khusus. Ditemukan saat pemeriksaan dan disetujui pemilik pada 2027-01-01.
 - **Tautan tugas ke penilaian** bisa diganti dan dilepas dari halaman tugas.
-- **Melepas atau mengganti tautan tugas individu yang sudah dinilai** membuka lagi jawaban yang terkunci. Kalau diganti, kuncinya kembali setelah jawaban itu dinilai di penilaian yang baru. Kedua dialognya menyebutkan hal itu.
+- **Melepas atau mengganti tautan tugas individu yang sudah dinilai** membuat jawaban yang terlambat atau belum ada bisa dikumpulkan lagi. Kalau diganti, kuncinya kembali setelah jawaban itu dinilai di penilaian yang baru. Jawaban yang masuk tepat waktu tetap terkunci. Kedua dialognya menyebutkan hal itu.
 - **Memasukkan mahasiswa yang sudah punya nilai sendiri ke kelompok** yang belum dinilai membuat nilainya menjadi nilai khusus. Dosen diberi peringatan lebih dulu.
 - **Komponen dengan satu penilaian** tampil satu baris di layar mahasiswa, tanpa nama penilaiannya. Nama penilaian muncul kalau ada lebih dari satu.
 
