@@ -1,13 +1,26 @@
 <script lang="ts">
-	import { beforeNavigate, goto, type BeforeNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto, type BeforeNavigate } from '$app/navigation';
 	import { getSessionState } from '#lib/auth-client.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
-	import { m } from '#lib/paraglide/messages.js';
 
-	type Props = { isAtRisk: boolean };
+	type Props = {
+		isAtRisk: boolean;
+		title: string;
+		body: string;
+		stayLabel: string;
+		leaveLabel: string;
+		shouldLeaveOnceSafe?: boolean;
+	};
 
-	let { isAtRisk }: Readonly<Props> = $props();
+	let {
+		isAtRisk,
+		title,
+		body,
+		stayLabel,
+		leaveLabel,
+		shouldLeaveOnceSafe = false
+	}: Readonly<Props> = $props();
 
 	const id = $props.id();
 	const stayId = `${id}-stay`;
@@ -48,6 +61,10 @@
 		if (returnTo instanceof HTMLElement) returnTo.focus();
 	}
 
+	$effect(() => {
+		if (shouldLeaveOnceSafe && !isAtRisk && resume) leave();
+	});
+
 	beforeNavigate((navigation) => {
 		if (isLeaving || !isAtRisk || !session.user) return;
 		navigation.cancel();
@@ -55,15 +72,19 @@
 		if (resume === null) returnTo = document.activeElement;
 		resume = resumeOf(navigation);
 	});
+
+	afterNavigate(() => {
+		isLeaving = false;
+	});
 </script>
 
 <Dialog.Root bind:open={() => resume !== null, (shouldOpen) => !shouldOpen && stay()}>
 	<Dialog.Content onOpenAutoFocus={focusStay} onCloseAutoFocus={restoreFocus}>
-		<Dialog.Title class="pr-8 text-lg leading-snug">{m.submissions_leave_title()}</Dialog.Title>
-		<Dialog.Description>{m.submissions_leave_body()}</Dialog.Description>
+		<Dialog.Title class="pr-8 text-lg leading-snug">{title}</Dialog.Title>
+		<Dialog.Description>{body}</Dialog.Description>
 		<div class="flex flex-wrap justify-end gap-2">
-			<Button id={stayId} variant="outline" onclick={stay}>{m.submissions_leave_stay()}</Button>
-			<Button variant="destructive" onclick={leave}>{m.submissions_leave_go()}</Button>
+			<Button id={stayId} variant="outline" onclick={stay}>{stayLabel}</Button>
+			<Button variant="destructive" onclick={leave}>{leaveLabel}</Button>
 		</div>
 	</Dialog.Content>
 </Dialog.Root>
