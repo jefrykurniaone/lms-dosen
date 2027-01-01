@@ -180,7 +180,7 @@ export class ScoreQueue {
 		this.#readings.add(savedMeanwhile);
 		try {
 			const sheet = await request();
-			return sheet && savedMeanwhile.reduce(withSaved, sheet);
+			return sheet && savedMeanwhile.reduce((shown, saved) => withSaved(shown, saved), sheet);
 		} finally {
 			this.#readings.delete(savedMeanwhile);
 		}

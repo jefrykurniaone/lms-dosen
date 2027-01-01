@@ -34,7 +34,10 @@ function roundHalfUp({ numerator, denominator }: Fraction): number {
 }
 
 function pointsOf(components: readonly CompleteComponent[]): number {
-	const { numerator, denominator } = components.reduce(addWeighted, ZERO);
+	const { numerator, denominator } = components.reduce(
+		(total, component) => addWeighted(total, component),
+		ZERO
+	);
 	return roundHalfUp({ numerator, denominator: denominator * FULL_WEIGHT });
 }
 

@@ -63,8 +63,8 @@ function sampleFile(change: object = {}, text?: string): string {
 }
 
 function settingsFor(file: string, origin = ORIGIN, worker = 'lms-dosen-uji') {
-	const argv = ['--origin', origin, '--worker', worker, '--username', 'dosen.ukur', '--file', file];
-	return readSettings(argv, ENVIRONMENT);
+	const argv = ['--origin', origin, '--worker', worker, '--username', 'dosen.ukur'];
+	return { ...readSettings(argv, ENVIRONMENT), file };
 }
 
 function tableOf({ students = 100, assessments = 12 }: Faults) {

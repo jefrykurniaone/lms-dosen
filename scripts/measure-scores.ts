@@ -47,7 +47,7 @@ const USAGE = `Measures the CPU time of the three score addresses on the deploye
   MEASURE_PASSWORD=... CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... \\
     node scripts/measure-scores.ts --origin https://${TEST_WORKER}.<subdomain>.workers.dev \\
     --worker ${TEST_WORKER} --username <lecturer username>
-  --file <path>  The file that sample-class.ts wrote, .scratch/sample-class/sample-class.json when left out`;
+It reads the file that sample-class.ts wrote, .scratch/sample-class/sample-class.json`;
 
 type Operation = { name: string; request: () => Promise<boolean> };
 type Settings = ReturnType<typeof readSettings>;
@@ -168,8 +168,7 @@ function readArguments(argv: string[]) {
 			options: {
 				origin: { type: 'string' },
 				worker: { type: 'string' },
-				username: { type: 'string' },
-				file: { type: 'string', default: SAMPLE_FILE }
+				username: { type: 'string' }
 			}
 		}).values;
 	} catch (error) {
@@ -182,7 +181,7 @@ export function readSettings(argv: string[], env: NodeJS.ProcessEnv) {
 	testOriginOf(values.origin);
 	const target = readTarget(values);
 	if (values.worker !== TEST_WORKER) throw new UsageError(`--worker must be ${TEST_WORKER}`);
-	return { ...target, ...readAccess(values.worker, env), file: values.file };
+	return { ...target, ...readAccess(values.worker, env), file: SAMPLE_FILE };
 }
 
 if (import.meta.main) {

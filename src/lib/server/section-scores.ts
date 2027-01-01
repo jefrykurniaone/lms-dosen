@@ -176,7 +176,10 @@ export async function readSectionScores({ id }: { id: string }): Promise<Section
 			one.studentNumber < other.studentNumber ? -1 : 1
 		),
 		groups: sheet.groups
-			.map((group) => ({ ...group, studentIds: group.studentIds.toSorted() }))
+			.map((group) => ({
+				...group,
+				studentIds: group.studentIds.toSorted((one, other) => (one < other ? -1 : 1))
+			}))
 			.sort((one, other) => GROUP_ORDER.compare(one.name, other.name)),
 		scores: sheet.scores,
 		groupScores: sheet.groupScores

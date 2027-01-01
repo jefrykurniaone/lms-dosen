@@ -35,7 +35,8 @@ type Comparison = { before: StudentSummary; after: StudentSummary };
 const ADDED_ASSESSMENT_ID = '';
 
 function componentKeyOf(components: readonly { id: string | null; weight: number }[]): string {
-	return JSON.stringify(components.map(({ id, weight }) => `${id}=${weight}`).toSorted());
+	const keys = components.map(({ id, weight }) => `${id}=${weight}`);
+	return JSON.stringify(keys.toSorted((one, other) => one.localeCompare(other)));
 }
 
 function lettersOf(letterGrades: GradingRules['letterGrades']): GradingRules['letterGrades'] {
